@@ -16,7 +16,7 @@ Each generated note is augmented with:
 - **Wikilinks & Anchors**: Spells link directly to their corresponding Spell Guideline base levels (e.g., `[[Creo-Ignem-Guidelines#Level 5|Creo Ignem Base 5]]`).
 - **Obsidian Callouts**: Rich visual summaries formatted with metadata callouts (`> [!metadata]`).
 - **Block IDs**: Spell Guideline level bullet points include stable block IDs (e.g., `^crig-5-1`) for precise referencing.
-- **Obsidian Bases Integration**: Standalone `.base` database files (`spells.base`, `virtues.base`, `flaws.base`, `abilities.base`) and embedded Bases table views (` ```base `) in Guideline notes for native, interactive querying in Obsidian (requires Obsidian v1.9+ core Bases plugin).
+- **Obsidian Bases Integration**: Standalone `.base` database files (`spells.base`, `virtues.base`, `flaws.base`, `abilities.base`, `armor.base`, `melee-weapons.base`, `missile-weapons.base`) and embedded Bases table views (` ```base `) in Guideline notes for native, interactive querying in Obsidian (requires Obsidian v1.9+ core Bases plugin).
 
 ---
 
@@ -26,11 +26,12 @@ The CLI provides dedicated extraction tools for individual systems as well as a 
 
 | Command | Source Content | Target Output Folder | Key Generated Features |
 | :--- | :--- | :--- | :--- |
-| `extract-all` (alias: `all`) | Chapters 4, 5, 9 | `output/` (all subfolders & `.base` files) | Runs all four extractors in sequence, generating Virtues, Flaws, Abilities, Spells, Guidelines, and standalone Base databases in a single pass with consolidated progress reporting. |
+| `extract-all` (alias: `all`) | Chapters 4, 5, 9, 11 | `output/` (all subfolders & `.base` files) | Runs all five extractors in sequence, generating Virtues, Flaws, Abilities, Spells, Guidelines, Equipment (Armor, Melee & Missile Weapons), and standalone Base databases in a single pass with consolidated progress reporting. |
 | `extract-virtues-flaws` | Chapter 4: Virtues & Flaws | `output/virtues/`<br>`output/flaws/`<br>`output/virtues.base`<br>`output/flaws.base` | Categorized as Virtue or Flaw; parses costs (Minor/Major/Free), types (Hermetic, General, Social Status, etc.), and custom properties; generates standalone `virtues.base` and `flaws.base` databases. |
 | `extract-abilities` | Chapter 5: Abilities | `output/abilities/`<br>`output/abilities.base` | Parses ability types (General, Academic, Arcane, Martial, Supernatural), specialties list, and untrained flags; generates standalone `abilities.base` database. |
 | `extract-spells` | Chapter 9: Spells | `output/spells/`<br>`output/spells.base` | Parses Arts, requisites, Range, Duration, Target, Ritual flag, base level, magnitude breakdown (+R/+D/+T modifiers), and direct guideline anchor link; generates standalone `spells.base` database. |
 | `extract-guidelines` | Chapter 9: Spells | `output/guidelines/` | Generates 50 Technique + Form guideline notes with level headings, block IDs on individual bullets, and embedded Obsidian Bases query tables. |
+| `extract-equipment` | Chapter 11: Obstacles (Combat) | `output/equipment/armor/`<br>`output/equipment/melee-weapons/`<br>`output/equipment/missile-weapons/`<br>`output/armor.base`<br>`output/melee-weapons.base`<br>`output/missile-weapons.base` | Combines tabular statistics with prose descriptions for Armor, Melee Weapons, and Missile Weapons; links weapons to canonical Ability notes; generates standalone `armor.base`, `melee-weapons.base`, and `missile-weapons.base` databases. |
 
 ---
 
@@ -91,7 +92,7 @@ All commands accept the following optional arguments:
 - `--output <path>`: Target root directory for generated notes (default: `output`). Can be pointed directly to an existing Obsidian vault directory.
 
 ```
-usage: obsidian-ars-magica [-h] {extract-virtues-flaws,extract-abilities,extract-spells,extract-guidelines,extract-all} ...
+usage: obsidian-ars-magica [-h] {extract-virtues-flaws,extract-abilities,extract-spells,extract-guidelines,extract-equipment,extract-all} ...
 ```
 
 ---
@@ -142,6 +143,17 @@ obsidian-ars-magica extract-guidelines
 obsidian-ars-magica extract-guidelines --output "C:/MyVault/ArsMagica"
 ```
 
+#### 5. Extract Equipment (`extract-equipment`)
+Extracts Armor, Melee Weapons, and Missile Weapons from Chapter 11 into individual notes under `equipment/armor/`, `equipment/melee-weapons/`, and `equipment/missile-weapons/`, combining tabular statistics with prose descriptions, and generates standalone `armor.base`, `melee-weapons.base`, and `missile-weapons.base` databases.
+
+```bash
+obsidian-ars-magica extract-equipment
+```
+*Custom output example:*
+```bash
+obsidian-ars-magica extract-equipment --output "C:/MyVault/ArsMagica"
+```
+
 ---
 
 ### Bulk Extraction (`extract-all` / `all`)
@@ -162,18 +174,18 @@ obsidian-ars-magica extract-all --output "C:/MyVault/ArsMagica"
 obsidian-ars-magica all --output "C:/MyVault/ArsMagica"
 ```
 
-This sequentially executes Virtues & Flaws, Abilities, Spells, and Spell Guidelines, streaming step progress and displaying a total note count upon completion.
+This sequentially executes Virtues & Flaws, Abilities, Spells, Spell Guidelines, and Equipment, streaming step progress and displaying a total note count upon completion.
 
 *(Alternative: You can also run individual commands in a custom shell loop if desired)*
 - **PowerShell (Windows)**:
   ```powershell
-  @("extract-virtues-flaws", "extract-abilities", "extract-spells", "extract-guidelines") | ForEach-Object {
+  @("extract-virtues-flaws", "extract-abilities", "extract-spells", "extract-guidelines", "extract-equipment") | ForEach-Object {
       obsidian-ars-magica $_ --output "output"
   }
   ```
 - **Bash (Linux / macOS)**:
   ```bash
-  for cmd in extract-virtues-flaws extract-abilities extract-spells extract-guidelines; do
+  for cmd in extract-virtues-flaws extract-abilities extract-spells extract-guidelines extract-equipment; do
       obsidian-ars-magica "$cmd" --output "output"
   done
   ```
@@ -190,6 +202,16 @@ output/
 │   ├── Animal-Handling.md
 │   ├── Chirurgy.md
 │   └── ...
+├── equipment/
+│   ├── armor/
+│   │   ├── Chain-Mail.md
+│   │   └── ...
+│   ├── melee-weapons/
+│   │   ├── Long-Sword.md
+│   │   └── ...
+│   └── missile-weapons/
+│       ├── Long-Bow.md
+│       └── ...
 ├── flaws/
 │   ├── Blatant-Gift.md
 │   ├── Enemies.md
@@ -202,10 +224,17 @@ output/
 │   ├── Ball-of-Abysmal-Flame.md
 │   ├── Circular-Ward-Against-Demons.md
 │   └── ...
-└── virtues/
-    ├── Affinity-with-Art.md
-    ├── The-Gift.md
-    └── ...
+├── virtues/
+│   ├── Affinity-with-Art.md
+│   ├── The-Gift.md
+│   └── ...
+├── abilities.base
+├── armor.base
+├── flaws.base
+├── melee-weapons.base
+├── missile-weapons.base
+├── spells.base
+└── virtues.base
 ```
 
 ---
@@ -335,6 +364,7 @@ All core extraction and formatting functionality can be used programmatically in
 from pathlib import Path
 from obsidian_ars_magica import (
     export_abilities,
+    export_equipment,
     export_guidelines,
     export_spells,
     export_virtues_and_flaws,
@@ -348,6 +378,7 @@ export_virtues_and_flaws(source_path, output_dir)
 export_abilities(source_path, output_dir)
 export_spells(source_path, output_dir)
 export_guidelines(source_path, output_dir)
+export_equipment(source_path, output_dir)
 ```
 
 Lower-level functions (such as `extract_spells`, `extract_guidelines`, `format_spell_markdown`, and `parse_qualifiers`) are also exported from `obsidian_ars_magica`.

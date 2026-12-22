@@ -284,3 +284,138 @@ class GuidelineSection:
             self.form.lower(),
             self.primary_arts.lower(),
         ]
+
+
+def _format_ability_link(ability: str) -> str:
+    """Format an Obsidian wikilink pointing to a canonical Ability note."""
+    if not ability:
+        return ""
+    stem = sanitize_filename(ability).removesuffix(".md")
+    if stem == ability:
+        return f"[[{stem}]]"
+    return f"[[{stem}|{ability}]]"
+
+
+@dataclass
+class ArmorEntry(BaseNoteEntry):
+    """Represents a single parsed armor material entry from the Armor Table."""
+
+    partial_prot: int | None = None
+    partial_load: int | None = None
+    full_prot: int | None = None
+    full_load: int | None = None
+    cost: str | None = None
+    raw_name: str = ""
+    category: str = "Armor"
+
+    @property
+    def aliases(self) -> list[str]:
+        """List of aliases including original table name when normalized."""
+        aliases_list = [self.name]
+        if self.raw_name and self.raw_name not in aliases_list:
+            aliases_list.append(self.raw_name)
+        return aliases_list
+
+    @property
+    def tags(self) -> list[str]:
+        """Obsidian tags for armor filtering."""
+        raw_tags = ["equipment", "armor"]
+        if self.cost:
+            norm_cost = re.sub(r"[^\w]+", "-", self.cost.lower(), flags=re.UNICODE).strip("-")
+            if norm_cost:
+                raw_tags.append(norm_cost)
+        return list(dict.fromkeys(raw_tags))
+
+
+@dataclass
+class MeleeWeaponEntry(BaseNoteEntry):
+    """Represents a single parsed melee weapon entry."""
+
+    ability: str = ""
+    init: int | None = None
+    atk: int | None = None
+    dfn: int | None = None
+    dam: int | None = None
+    strength: int | None = None
+    load: int | None = None
+    cost: str | None = None
+    footnote: str = ""
+    raw_name: str = ""
+    category: str = "Melee Weapon"
+
+    @property
+    def ability_link(self) -> str:
+        """Obsidian wikilink to the weapon's Martial or General Ability note."""
+        return _format_ability_link(self.ability)
+
+    @property
+    def aliases(self) -> list[str]:
+        """List of aliases including original table name when normalized."""
+        aliases_list = [self.name]
+        if self.name == "Buckler Shield":
+            aliases_list.append("Buckler")
+        if self.raw_name and self.raw_name not in aliases_list:
+            aliases_list.append(self.raw_name)
+        return aliases_list
+
+    @property
+    def tags(self) -> list[str]:
+        """Obsidian tags for melee weapon filtering."""
+        raw_tags = ["equipment", "melee-weapon"]
+        if self.ability:
+            norm_ab = re.sub(r"[^\w]+", "-", self.ability.lower(), flags=re.UNICODE).strip("-")
+            if norm_ab:
+                raw_tags.append(norm_ab)
+        if self.cost:
+            norm_cost = re.sub(r"[^\w]+", "-", self.cost.lower(), flags=re.UNICODE).strip("-")
+            if norm_cost:
+                raw_tags.append(norm_cost)
+        return list(dict.fromkeys(raw_tags))
+
+
+@dataclass
+class MissileWeaponEntry(BaseNoteEntry):
+    """Represents a single parsed missile weapon entry."""
+
+    ability: str = ""
+    init: int | None = None
+    atk: int | None = None
+    dfn: int | None = None
+    dam: int | None = None
+    range: int | None = None
+    strength: int | None = None
+    load: int | None = None
+    cost: str | None = None
+    two_handed: bool = False
+    footnote: str = ""
+    raw_name: str = ""
+    category: str = "Missile Weapon"
+
+    @property
+    def ability_link(self) -> str:
+        """Obsidian wikilink to the weapon's Martial Ability note."""
+        return _format_ability_link(self.ability)
+
+    @property
+    def aliases(self) -> list[str]:
+        """List of aliases including original table name when normalized."""
+        aliases_list = [self.name]
+        if self.raw_name and self.raw_name not in aliases_list:
+            aliases_list.append(self.raw_name)
+        return aliases_list
+
+    @property
+    def tags(self) -> list[str]:
+        """Obsidian tags for missile weapon filtering."""
+        raw_tags = ["equipment", "missile-weapon"]
+        if self.ability:
+            norm_ab = re.sub(r"[^\w]+", "-", self.ability.lower(), flags=re.UNICODE).strip("-")
+            if norm_ab:
+                raw_tags.append(norm_ab)
+        if self.two_handed:
+            raw_tags.append("two-handed")
+        if self.cost:
+            norm_cost = re.sub(r"[^\w]+", "-", self.cost.lower(), flags=re.UNICODE).strip("-")
+            if norm_cost:
+                raw_tags.append(norm_cost)
+        return list(dict.fromkeys(raw_tags))

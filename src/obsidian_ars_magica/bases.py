@@ -210,3 +210,203 @@ views:
       - column: formula.name
         direction: ASC
 """
+
+
+def generate_armor_base() -> str:
+    """Generate standalone Obsidian Base content for Armor (armor.base)."""
+    return """filters:
+  and:
+    - file.inFolder("equipment/armor")
+formulas:
+  name: 'file.asLink(note.name)'
+properties:
+  formula.name:
+    displayName: Armor
+  partial_prot:
+    displayName: Partial Prot
+  partial_load:
+    displayName: Partial Load
+  full_prot:
+    displayName: Full Prot
+  full_load:
+    displayName: Full Load
+  cost:
+    displayName: Cost
+views:
+  - type: table
+    name: "All Armor"
+    order:
+      - formula.name
+      - partial_prot
+      - partial_load
+      - full_prot
+      - full_load
+      - cost
+    sort:
+      - column: partial_prot
+        direction: ASC
+  - type: table
+    name: "By Cost"
+    groupBy:
+      property: cost
+      direction: ASC
+    order:
+      - formula.name
+      - partial_prot
+      - partial_load
+      - full_prot
+      - full_load
+    sort:
+      - column: partial_prot
+        direction: ASC
+"""
+
+
+def generate_melee_weapons_base() -> str:
+    """Generate standalone Obsidian Base content for Melee Weapons (melee-weapons.base)."""
+    return """filters:
+  and:
+    - file.inFolder("equipment/melee-weapons")
+formulas:
+  name: 'file.asLink(note.name)'
+properties:
+  formula.name:
+    displayName: Weapon
+  ability:
+    displayName: Ability
+  init:
+    displayName: Init
+  atk:
+    displayName: Atk
+  dfn:
+    displayName: Dfn
+  dam:
+    displayName: Dam
+  strength:
+    displayName: Str
+  load:
+    displayName: Load
+  cost:
+    displayName: Cost
+views:
+  - type: table
+    name: "All Melee Weapons"
+    order:
+      - formula.name
+      - ability
+      - init
+      - atk
+      - dfn
+      - dam
+      - strength
+      - load
+      - cost
+    sort:
+      - column: formula.name
+        direction: ASC
+  - type: table
+    name: "By Ability"
+    groupBy:
+      property: ability
+      direction: ASC
+    order:
+      - formula.name
+      - init
+      - atk
+      - dfn
+      - dam
+      - strength
+      - load
+      - cost
+    sort:
+      - column: formula.name
+        direction: ASC
+  - type: table
+    name: "By Cost"
+    groupBy:
+      property: cost
+      direction: ASC
+    order:
+      - formula.name
+      - ability
+      - init
+      - atk
+      - dfn
+      - dam
+      - strength
+      - load
+    sort:
+      - column: formula.name
+        direction: ASC
+"""
+
+
+def generate_missile_weapons_base() -> str:
+    """Generate standalone Obsidian Base content for Missile Weapons (missile-weapons.base)."""
+    return """filters:
+  and:
+    - file.inFolder("equipment/missile-weapons")
+formulas:
+  name: 'file.asLink(note.name)'
+properties:
+  formula.name:
+    displayName: Weapon
+  ability:
+    displayName: Ability
+  init:
+    displayName: Init
+  atk:
+    displayName: Atk
+  dfn:
+    displayName: Dfn
+  dam:
+    displayName: Dam
+  range:
+    displayName: Range
+  strength:
+    displayName: Str
+  load:
+    displayName: Load
+  cost:
+    displayName: Cost
+  two_handed:
+    displayName: Two-Handed
+views:
+  - type: table
+    name: "All Missile Weapons"
+    order:
+      - formula.name
+      - ability
+      - init
+      - atk
+      - dfn
+      - dam
+      - range
+      - strength
+      - load
+      - cost
+      - two_handed
+    sort:
+      - column: formula.name
+        direction: ASC
+  - type: table
+    name: "By Ability"
+    groupBy:
+      property: ability
+      direction: ASC
+    order:
+      - formula.name
+      - init
+      - atk
+      - dfn
+      - dam
+      - range
+      - strength
+      - load
+      - cost
+      - two_handed
+    sort:
+      - column: formula.name
+        direction: ASC
+"""
+

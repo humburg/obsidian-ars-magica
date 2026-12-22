@@ -15,6 +15,7 @@ SUBCOMMANDS = [
     "extract-abilities",
     "extract-spells",
     "extract-guidelines",
+    "extract-equipment",
     "extract-all",
     "all",
 ]
@@ -44,6 +45,19 @@ MOCKED_SUBCOMMANDS = [
         {"guidelines": 50},
         ["50 Guideline sections"],
     ),
+    (
+        "extract-equipment",
+        "obsidian_ars_magica.cli.export_equipment",
+        {"armor": 6, "melee_weapons": 28, "missile_weapons": 7},
+        [
+            "6 Armor entries",
+            "28 Melee Weapons",
+            "7 Missile Weapons",
+            "armor.base",
+            "melee-weapons.base",
+            "missile-weapons.base",
+        ],
+    ),
 ]
 
 
@@ -55,7 +69,14 @@ def test_cli_help(capsys: pytest.CaptureFixture[str]):
 
     captured = capsys.readouterr()
     assert "obsidian-ars-magica" in captured.out
-    for sub in ["extract-virtues-flaws", "extract-abilities", "extract-spells", "extract-guidelines", "extract-all"]:
+    for sub in [
+        "extract-virtues-flaws",
+        "extract-abilities",
+        "extract-spells",
+        "extract-guidelines",
+        "extract-equipment",
+        "extract-all",
+    ]:
         assert sub in captured.out
 
 
@@ -191,7 +212,10 @@ def test_cli_extract_all_success(
         "abilities": 25,
         "spells": 50,
         "guidelines": 5,
-        "total": 105,
+        "armor": 6,
+        "melee_weapons": 28,
+        "missile_weapons": 7,
+        "total": 146,
     }
 
     def fake_export_all(src: Path, out: Path, progress_callback: Any = None) -> dict[str, int]:
@@ -200,6 +224,7 @@ def test_cli_extract_all_success(
             progress_callback("abilities", {"abilities": 25})
             progress_callback("spells", {"spells": 50})
             progress_callback("guidelines", {"guidelines": 5})
+            progress_callback("equipment", {"armor": 6, "melee_weapons": 28, "missile_weapons": 7})
         return mock_result
 
     monkeypatch.setattr("obsidian_ars_magica.cli.export_all", fake_export_all)
@@ -221,10 +246,17 @@ def test_cli_extract_all_success(
     assert f"Successfully extracted 25 Abilities to {output_dir / 'abilities'}" in captured.out
     assert f"Successfully extracted 50 Spells to {output_dir / 'spells'}" in captured.out
     assert f"Successfully extracted 5 Guideline sections to {output_dir / 'guidelines'}" in captured.out
+    assert f"Successfully extracted 6 Armor entries to {output_dir / 'equipment' / 'armor'}" in captured.out
+    assert f"Successfully extracted 28 Melee Weapons to {output_dir / 'equipment' / 'melee-weapons'}" in captured.out
+    assert f"Successfully extracted 7 Missile Weapons to {output_dir / 'equipment' / 'missile-weapons'}" in captured.out
     assert f"Generated Base databases: {output_dir / 'virtues.base'}, {output_dir / 'flaws.base'}" in captured.out
     assert f"Generated Base database:  {output_dir / 'abilities.base'}" in captured.out
     assert f"Generated Base database:  {output_dir / 'spells.base'}" in captured.out
-    assert "Bulk extraction complete: 105 total notes generated." in captured.out
+    assert (
+        f"Generated Base databases: {output_dir / 'armor.base'}, "
+        f"{output_dir / 'melee-weapons.base'}, {output_dir / 'missile-weapons.base'}"
+    ) in captured.out
+    assert "Bulk extraction complete: 146 total notes generated." in captured.out
 
 
 @pytest.mark.parametrize("subcommand", ["extract-all", "all"])
@@ -338,6 +370,48 @@ The spell cures one Light Wound suffered by the animal.<br>
 (Base level 15, +1 Touch)
 
 # Chapter 10: Long Term Events
+
+# Chapter 11: Obstacles
+
+### Armor
+
+#### Materials
+
+At the top of 1220 technology lies chain mail.
+
+#### Armor Table
+
+| Material | Partial Prot | Load | Full Prot | Load | Cost |
+| --- | --- | --- | --- | --- | --- |
+| Chain Mail | 6 | 4 | 9 | 6 | Exp. |
+
+### Melee Weapon Statistics
+
+| | Ability | Init | Atk | Dfn | Dam | Str | Load | Cost |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Sword, Long | Single | +2 | +4 | +1 | +6 | 0 | 1 | Exp. |
+
+### Missile Weapon Statistics
+
+| Weapon | Ability | Init | Atk | Def | Dam | Range | Str | Load | Cost |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Bow, Long* | Bow | –2 | +4 | 0 | +8 | 30 | +2 | 2 | Exp. |
+
+\\* Requires two free hands to load and fire.
+
+### Weapon Descriptions
+
+#### Single Weapons
+
+**Sword, Long:** Any sword over 28 inches long.
+
+#### Missile Weapons
+
+**Bow, Long:** The famous English longbow.
+
+## Encumbrance
+
+# Chapter 12: Realms
 """
 
 
@@ -414,6 +488,28 @@ def test_cli_extract_guidelines_end_to_end(tmp_path: Path, capsys: pytest.Captur
     assert (output_dir / "guidelines" / "Creo-Animal-Guidelines.md").exists()
 
 
+def test_cli_extract_equipment_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    source_file = tmp_path / "sample_rules.md"
+    source_file.write_text(SYNTHETIC_RULES, encoding="utf-8")
+    output_dir = tmp_path / "obsidian_vault"
+
+    exit_code = main([
+        "extract-equipment",
+        "--source",
+        str(source_file),
+        "--output",
+        str(output_dir),
+    ])
+
+    assert exit_code == 0
+    assert (output_dir / "equipment" / "armor" / "Chain-Mail.md").exists()
+    assert (output_dir / "equipment" / "melee-weapons" / "Long-Sword.md").exists()
+    assert (output_dir / "equipment" / "missile-weapons" / "Long-Bow.md").exists()
+    assert (output_dir / "armor.base").exists()
+    assert (output_dir / "melee-weapons.base").exists()
+    assert (output_dir / "missile-weapons.base").exists()
+
+
 def test_cli_extract_all_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
     source_file = tmp_path / "sample_rules.md"
     source_file.write_text(SYNTHETIC_RULES, encoding="utf-8")
@@ -433,6 +529,12 @@ def test_cli_extract_all_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixtur
     assert (output_dir / "abilities" / "Athletics.md").exists()
     assert (output_dir / "spells" / "Soothe-Pains-of-the-Beast.md").exists()
     assert (output_dir / "guidelines" / "Creo-Animal-Guidelines.md").exists()
+    assert (output_dir / "equipment" / "armor" / "Chain-Mail.md").exists()
+    assert (output_dir / "equipment" / "melee-weapons" / "Long-Sword.md").exists()
+    assert (output_dir / "equipment" / "missile-weapons" / "Long-Bow.md").exists()
+    assert (output_dir / "armor.base").exists()
+    assert (output_dir / "melee-weapons.base").exists()
+    assert (output_dir / "missile-weapons.base").exists()
 
     captured = capsys.readouterr()
-    assert "Bulk extraction complete: 5 total notes generated." in captured.out
+    assert "Bulk extraction complete: 8 total notes generated." in captured.out

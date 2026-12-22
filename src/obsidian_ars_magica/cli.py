@@ -7,6 +7,7 @@ from pathlib import Path
 
 from obsidian_ars_magica.abilities import export_abilities
 from obsidian_ars_magica.bulk import export_all
+from obsidian_ars_magica.equipment import export_equipment
 from obsidian_ars_magica.guidelines import export_guidelines
 from obsidian_ars_magica.spells import export_spells
 from obsidian_ars_magica.virtues_flaws import export_virtues_and_flaws
@@ -65,6 +66,15 @@ def _build_parser() -> argparse.ArgumentParser:
     )
 
     subparsers.add_parser(
+        "extract-equipment",
+        parents=[common_parser],
+        help=(
+            "Extract Armor, Melee Weapons, and Missile Weapons into separate notes "
+            "and generate armor.base, melee-weapons.base, and missile-weapons.base."
+        ),
+    )
+
+    subparsers.add_parser(
         "extract-all",
         aliases=["all"],
         parents=[common_parser],
@@ -113,6 +123,23 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Successfully extracted {counts['guidelines']} Guideline sections to {output_dir / 'guidelines'}")
         return 0
 
+    if args.command == "extract-equipment":
+        counts = export_equipment(source_path, output_dir)
+        print(f"Successfully extracted {counts['armor']} Armor entries to {output_dir / 'equipment' / 'armor'}")
+        print(
+            f"Successfully extracted {counts['melee_weapons']} Melee Weapons "
+            f"to {output_dir / 'equipment' / 'melee-weapons'}"
+        )
+        print(
+            f"Successfully extracted {counts['missile_weapons']} Missile Weapons "
+            f"to {output_dir / 'equipment' / 'missile-weapons'}"
+        )
+        print(
+            f"Generated Base databases: {output_dir / 'armor.base'}, "
+            f"{output_dir / 'melee-weapons.base'}, {output_dir / 'missile-weapons.base'}"
+        )
+        return 0
+
     if args.command in ("extract-all", "all"):
         def progress(stage: str, counts: dict[str, int]) -> None:
             if stage == "virtues_flaws":
@@ -127,6 +154,20 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Generated Base database:  {output_dir / 'spells.base'}")
             elif stage == "guidelines":
                 print(f"Successfully extracted {counts['guidelines']} Guideline sections to {output_dir / 'guidelines'}")
+            elif stage == "equipment":
+                print(f"Successfully extracted {counts['armor']} Armor entries to {output_dir / 'equipment' / 'armor'}")
+                print(
+                    f"Successfully extracted {counts['melee_weapons']} Melee Weapons "
+                    f"to {output_dir / 'equipment' / 'melee-weapons'}"
+                )
+                print(
+                    f"Successfully extracted {counts['missile_weapons']} Missile Weapons "
+                    f"to {output_dir / 'equipment' / 'missile-weapons'}"
+                )
+                print(
+                    f"Generated Base databases: {output_dir / 'armor.base'}, "
+                    f"{output_dir / 'melee-weapons.base'}, {output_dir / 'missile-weapons.base'}"
+                )
 
         counts = export_all(source_path, output_dir, progress_callback=progress)
         print(f"Bulk extraction complete: {counts['total']} total notes generated.")
