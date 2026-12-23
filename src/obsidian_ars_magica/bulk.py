@@ -5,6 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from obsidian_ars_magica.abilities import export_abilities
+from obsidian_ars_magica.bestiary import export_bestiary
 from obsidian_ars_magica.equipment import export_equipment
 from obsidian_ars_magica.guidelines import export_guidelines
 from obsidian_ars_magica.spells import export_spells
@@ -18,7 +19,8 @@ def export_all(
 ) -> dict[str, int]:
     """Parse core rules and export all content in sequence.
 
-    Runs extraction for Virtues & Flaws, Abilities, Spells, Spell Guidelines, and Equipment.
+    Runs extraction for Virtues & Flaws, Abilities, Spells, Spell Guidelines,
+    Equipment, and Bestiary.
 
     Args:
         source_path: Path to the Ars Magica core rules markdown file.
@@ -59,6 +61,11 @@ def export_all(
     if progress_callback:
         progress_callback("equipment", eq_counts)
 
+    # 6. Bestiary: Creatures, Natural Weapons, and Bestiary-only Equipment (Chapter 13)
+    be_counts = export_bestiary(source, target_root)
+    if progress_callback:
+        progress_callback("bestiary", be_counts)
+
     total = (
         vf_counts["virtues"]
         + vf_counts["flaws"]
@@ -68,6 +75,10 @@ def export_all(
         + eq_counts["armor"]
         + eq_counts["melee_weapons"]
         + eq_counts["missile_weapons"]
+        + be_counts["creatures"]
+        + be_counts["natural_weapons"]
+        + be_counts["extra_armor"]
+        + be_counts["extra_melee_weapons"]
     )
 
     return {
@@ -79,6 +90,10 @@ def export_all(
         "armor": eq_counts["armor"],
         "melee_weapons": eq_counts["melee_weapons"],
         "missile_weapons": eq_counts["missile_weapons"],
+        "creatures": be_counts["creatures"],
+        "natural_weapons": be_counts["natural_weapons"],
+        "extra_armor": be_counts["extra_armor"],
+        "extra_melee_weapons": be_counts["extra_melee_weapons"],
         "total": total,
     }
 

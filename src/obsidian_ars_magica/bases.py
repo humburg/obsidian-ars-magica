@@ -410,3 +410,128 @@ views:
         direction: ASC
 """
 
+
+def generate_natural_weapons_base() -> str:
+    """Generate standalone Obsidian Base content for Natural Weapons (natural-weapons.base)."""
+    return """filters:
+  and:
+    - file.inFolder("equipment/natural-weapons")
+formulas:
+  name: 'file.asLink(note.name)'
+properties:
+  formula.name:
+    displayName: Weapon
+  ability:
+    displayName: Ability
+  init:
+    displayName: Init
+  atk:
+    displayName: Atk
+  dfn:
+    displayName: Dfn
+  dam:
+    displayName: Dam
+views:
+  - type: table
+    name: "All Natural Weapons"
+    order:
+      - formula.name
+      - ability
+      - init
+      - atk
+      - dfn
+      - dam
+    sort:
+      - column: formula.name
+        direction: ASC
+"""
+
+
+def generate_bestiary_base() -> str:
+    """Generate standalone Obsidian Base content for Bestiary creatures (bestiary.base)."""
+    return """filters:
+  and:
+    - file.inFolder("bestiary")
+formulas:
+  name: 'file.asLink(note.name)'
+properties:
+  formula.name:
+    displayName: Creature
+  realm:
+    displayName: Realm
+  might:
+    displayName: Might
+  might_form:
+    displayName: Form
+  size:
+    displayName: Size
+  soak:
+    displayName: Soak
+  creature_group:
+    displayName: Group
+  equipment:
+    displayName: Equipment
+views:
+  - type: table
+    name: "All Creatures"
+    order:
+      - formula.name
+      - realm
+      - might
+      - might_form
+      - size
+      - soak
+      - creature_group
+      - equipment
+    sort:
+      - column: formula.name
+        direction: ASC
+  - type: table
+    name: "By Realm"
+    groupBy:
+      property: realm
+      direction: ASC
+    order:
+      - formula.name
+      - might
+      - might_form
+      - size
+      - soak
+      - creature_group
+      - equipment
+    sort:
+      - column: formula.name
+        direction: ASC
+  - type: table
+    name: "By Might"
+    filters:
+      and:
+        - 'might != null'
+    order:
+      - formula.name
+      - realm
+      - might
+      - might_form
+      - size
+      - soak
+      - creature_group
+    sort:
+      - column: might
+        direction: DESC
+  - type: table
+    name: "By Form"
+    groupBy:
+      property: might_form
+      direction: ASC
+    order:
+      - formula.name
+      - realm
+      - might
+      - size
+      - soak
+      - creature_group
+    sort:
+      - column: might
+        direction: DESC
+"""
+

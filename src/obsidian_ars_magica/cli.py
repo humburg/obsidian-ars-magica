@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from obsidian_ars_magica.abilities import export_abilities
+from obsidian_ars_magica.bestiary import export_bestiary
 from obsidian_ars_magica.bulk import export_all
 from obsidian_ars_magica.equipment import export_equipment
 from obsidian_ars_magica.guidelines import export_guidelines
@@ -75,6 +76,15 @@ def _build_parser() -> argparse.ArgumentParser:
     )
 
     subparsers.add_parser(
+        "extract-bestiary",
+        parents=[common_parser],
+        help=(
+            "Extract Bestiary creatures, natural weapons, and bestiary-only equipment "
+            "into separate notes and generate bestiary.base and natural-weapons.base."
+        ),
+    )
+
+    subparsers.add_parser(
         "extract-all",
         aliases=["all"],
         parents=[common_parser],
@@ -140,6 +150,29 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
+    if args.command == "extract-bestiary":
+        counts = export_bestiary(source_path, output_dir)
+        print(f"Successfully extracted {counts['creatures']} Creatures to {output_dir / 'bestiary'}")
+        print(
+            f"Successfully extracted {counts['natural_weapons']} Natural Weapons "
+            f"to {output_dir / 'equipment' / 'natural-weapons'}"
+        )
+        if counts["extra_armor"]:
+            print(
+                f"Successfully added {counts['extra_armor']} Bestiary Armor entries "
+                f"to {output_dir / 'equipment' / 'armor'}"
+            )
+        if counts["extra_melee_weapons"]:
+            print(
+                f"Successfully added {counts['extra_melee_weapons']} Bestiary Melee Weapons "
+                f"to {output_dir / 'equipment' / 'melee-weapons'}"
+            )
+        print(
+            f"Generated Base databases: {output_dir / 'bestiary.base'}, "
+            f"{output_dir / 'natural-weapons.base'}"
+        )
+        return 0
+
     if args.command in ("extract-all", "all"):
         def progress(stage: str, counts: dict[str, int]) -> None:
             if stage == "virtues_flaws":
@@ -167,6 +200,29 @@ def main(argv: list[str] | None = None) -> int:
                 print(
                     f"Generated Base databases: {output_dir / 'armor.base'}, "
                     f"{output_dir / 'melee-weapons.base'}, {output_dir / 'missile-weapons.base'}"
+                )
+            elif stage == "bestiary":
+                print(
+                    f"Successfully extracted {counts['creatures']} Creatures "
+                    f"to {output_dir / 'bestiary'}"
+                )
+                print(
+                    f"Successfully extracted {counts['natural_weapons']} Natural Weapons "
+                    f"to {output_dir / 'equipment' / 'natural-weapons'}"
+                )
+                if counts["extra_armor"]:
+                    print(
+                        f"Successfully added {counts['extra_armor']} Bestiary Armor entries "
+                        f"to {output_dir / 'equipment' / 'armor'}"
+                    )
+                if counts["extra_melee_weapons"]:
+                    print(
+                        f"Successfully added {counts['extra_melee_weapons']} Bestiary Melee Weapons "
+                        f"to {output_dir / 'equipment' / 'melee-weapons'}"
+                    )
+                print(
+                    f"Generated Base databases: {output_dir / 'bestiary.base'}, "
+                    f"{output_dir / 'natural-weapons.base'}"
                 )
 
         counts = export_all(source_path, output_dir, progress_callback=progress)

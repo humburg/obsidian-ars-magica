@@ -16,6 +16,7 @@ SUBCOMMANDS = [
     "extract-spells",
     "extract-guidelines",
     "extract-equipment",
+    "extract-bestiary",
     "extract-all",
     "all",
 ]
@@ -58,6 +59,24 @@ MOCKED_SUBCOMMANDS = [
             "missile-weapons.base",
         ],
     ),
+    (
+        "extract-bestiary",
+        "obsidian_ars_magica.cli.export_bestiary",
+        {
+            "creatures": 62,
+            "natural_weapons": 11,
+            "extra_armor": 1,
+            "extra_melee_weapons": 1,
+        },
+        [
+            "62 Creatures",
+            "11 Natural Weapons",
+            "1 Bestiary Armor entries",
+            "1 Bestiary Melee Weapons",
+            "bestiary.base",
+            "natural-weapons.base",
+        ],
+    ),
 ]
 
 
@@ -75,6 +94,7 @@ def test_cli_help(capsys: pytest.CaptureFixture[str]):
         "extract-spells",
         "extract-guidelines",
         "extract-equipment",
+        "extract-bestiary",
         "extract-all",
     ]:
         assert sub in captured.out
@@ -215,7 +235,11 @@ def test_cli_extract_all_success(
         "armor": 6,
         "melee_weapons": 28,
         "missile_weapons": 7,
-        "total": 146,
+        "creatures": 62,
+        "natural_weapons": 11,
+        "extra_armor": 1,
+        "extra_melee_weapons": 1,
+        "total": 221,
     }
 
     def fake_export_all(src: Path, out: Path, progress_callback: Any = None) -> dict[str, int]:
@@ -225,6 +249,15 @@ def test_cli_extract_all_success(
             progress_callback("spells", {"spells": 50})
             progress_callback("guidelines", {"guidelines": 5})
             progress_callback("equipment", {"armor": 6, "melee_weapons": 28, "missile_weapons": 7})
+            progress_callback(
+                "bestiary",
+                {
+                    "creatures": 62,
+                    "natural_weapons": 11,
+                    "extra_armor": 1,
+                    "extra_melee_weapons": 1,
+                },
+            )
         return mock_result
 
     monkeypatch.setattr("obsidian_ars_magica.cli.export_all", fake_export_all)
@@ -249,6 +282,10 @@ def test_cli_extract_all_success(
     assert f"Successfully extracted 6 Armor entries to {output_dir / 'equipment' / 'armor'}" in captured.out
     assert f"Successfully extracted 28 Melee Weapons to {output_dir / 'equipment' / 'melee-weapons'}" in captured.out
     assert f"Successfully extracted 7 Missile Weapons to {output_dir / 'equipment' / 'missile-weapons'}" in captured.out
+    assert f"Successfully extracted 62 Creatures to {output_dir / 'bestiary'}" in captured.out
+    assert f"Successfully extracted 11 Natural Weapons to {output_dir / 'equipment' / 'natural-weapons'}" in captured.out
+    assert f"Successfully added 1 Bestiary Armor entries to {output_dir / 'equipment' / 'armor'}" in captured.out
+    assert f"Successfully added 1 Bestiary Melee Weapons to {output_dir / 'equipment' / 'melee-weapons'}" in captured.out
     assert f"Generated Base databases: {output_dir / 'virtues.base'}, {output_dir / 'flaws.base'}" in captured.out
     assert f"Generated Base database:  {output_dir / 'abilities.base'}" in captured.out
     assert f"Generated Base database:  {output_dir / 'spells.base'}" in captured.out
@@ -256,7 +293,11 @@ def test_cli_extract_all_success(
         f"Generated Base databases: {output_dir / 'armor.base'}, "
         f"{output_dir / 'melee-weapons.base'}, {output_dir / 'missile-weapons.base'}"
     ) in captured.out
-    assert "Bulk extraction complete: 146 total notes generated." in captured.out
+    assert (
+        f"Generated Base databases: {output_dir / 'bestiary.base'}, "
+        f"{output_dir / 'natural-weapons.base'}"
+    ) in captured.out
+    assert "Bulk extraction complete: 221 total notes generated." in captured.out
 
 
 @pytest.mark.parametrize("subcommand", ["extract-all", "all"])
@@ -412,6 +453,36 @@ At the top of 1220 technology lies chain mail.
 ## Encumbrance
 
 # Chapter 12: Realms
+
+# Chapter 13: Bestiary
+
+## Mundane Beasts
+
+### Wolf (Lupus)
+
+Characteristics: Cun +1, Per +2, Pre –2, Com –2, Str +1, Sta +2, Dex +2, Qik +2
+
+Size: –1
+
+Combat:
+- Teeth: Init +2, Attack +11, Defense +9, Damage 0
+
+Soak: +4
+
+Natural Weapons:
+- Teeth: Init 0, Atk +3, Def +1, Dam +1.
+
+## Creating Mundane Beasts
+
+### 7. Putting It All Together
+
+> ### Natural Weapons Table
+>
+> | Attack | Init | Atk | Dfn | Dam |
+> | --- | --- | --- | --- | --- |
+> | Teeth | 0 | +3 | +1 | +1 |
+
+# Chapter 14: Mythic Europe
 """
 
 
@@ -510,6 +581,26 @@ def test_cli_extract_equipment_end_to_end(tmp_path: Path, capsys: pytest.Capture
     assert (output_dir / "missile-weapons.base").exists()
 
 
+def test_cli_extract_bestiary_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    source_file = tmp_path / "sample_rules.md"
+    source_file.write_text(SYNTHETIC_RULES, encoding="utf-8")
+    output_dir = tmp_path / "obsidian_vault"
+
+    exit_code = main([
+        "extract-bestiary",
+        "--source",
+        str(source_file),
+        "--output",
+        str(output_dir),
+    ])
+
+    assert exit_code == 0
+    assert (output_dir / "bestiary" / "Wolf.md").exists()
+    assert (output_dir / "equipment" / "natural-weapons" / "Teeth.md").exists()
+    assert (output_dir / "bestiary.base").exists()
+    assert (output_dir / "natural-weapons.base").exists()
+
+
 def test_cli_extract_all_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
     source_file = tmp_path / "sample_rules.md"
     source_file.write_text(SYNTHETIC_RULES, encoding="utf-8")
@@ -532,9 +623,13 @@ def test_cli_extract_all_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixtur
     assert (output_dir / "equipment" / "armor" / "Chain-Mail.md").exists()
     assert (output_dir / "equipment" / "melee-weapons" / "Long-Sword.md").exists()
     assert (output_dir / "equipment" / "missile-weapons" / "Long-Bow.md").exists()
+    assert (output_dir / "equipment" / "natural-weapons" / "Teeth.md").exists()
+    assert (output_dir / "bestiary" / "Wolf.md").exists()
     assert (output_dir / "armor.base").exists()
     assert (output_dir / "melee-weapons.base").exists()
     assert (output_dir / "missile-weapons.base").exists()
+    assert (output_dir / "natural-weapons.base").exists()
+    assert (output_dir / "bestiary.base").exists()
 
     captured = capsys.readouterr()
-    assert "Bulk extraction complete: 8 total notes generated." in captured.out
+    assert "Bulk extraction complete: 10 total notes generated." in captured.out
