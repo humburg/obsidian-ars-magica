@@ -284,3 +284,232 @@ class GuidelineSection:
             self.form.lower(),
             self.primary_arts.lower(),
         ]
+
+
+def _format_ability_link(ability: str) -> str:
+    """Format an Obsidian wikilink pointing to a canonical Ability note."""
+    if not ability:
+        return ""
+    stem = sanitize_filename(ability).removesuffix(".md")
+    if stem == ability:
+        return f"[[{stem}]]"
+    return f"[[{stem}|{ability}]]"
+
+
+@dataclass
+class ArmorEntry(BaseNoteEntry):
+    """Represents a single parsed armor material entry from the Armor Table."""
+
+    partial_prot: int | None = None
+    partial_load: int | None = None
+    full_prot: int | None = None
+    full_load: int | None = None
+    cost: str | None = None
+    raw_name: str = ""
+    category: str = "Armor"
+
+    @property
+    def aliases(self) -> list[str]:
+        """List of aliases including original table name when normalized."""
+        aliases_list = [self.name]
+        if self.raw_name and self.raw_name not in aliases_list:
+            aliases_list.append(self.raw_name)
+        return aliases_list
+
+    @property
+    def tags(self) -> list[str]:
+        """Obsidian tags for armor filtering."""
+        raw_tags = ["equipment", "armor"]
+        if self.cost:
+            norm_cost = re.sub(r"[^\w]+", "-", self.cost.lower(), flags=re.UNICODE).strip("-")
+            if norm_cost:
+                raw_tags.append(norm_cost)
+        return list(dict.fromkeys(raw_tags))
+
+
+@dataclass
+class MeleeWeaponEntry(BaseNoteEntry):
+    """Represents a single parsed melee weapon entry."""
+
+    ability: str = ""
+    init: int | None = None
+    atk: int | None = None
+    dfn: int | None = None
+    dam: int | None = None
+    strength: int | None = None
+    load: int | None = None
+    cost: str | None = None
+    footnote: str = ""
+    raw_name: str = ""
+    category: str = "Melee Weapon"
+
+    @property
+    def ability_link(self) -> str:
+        """Obsidian wikilink to the weapon's Martial or General Ability note."""
+        return _format_ability_link(self.ability)
+
+    @property
+    def aliases(self) -> list[str]:
+        """List of aliases including original table name when normalized."""
+        aliases_list = [self.name]
+        if self.name == "Buckler Shield":
+            aliases_list.append("Buckler")
+        if self.raw_name and self.raw_name not in aliases_list:
+            aliases_list.append(self.raw_name)
+        return aliases_list
+
+    @property
+    def tags(self) -> list[str]:
+        """Obsidian tags for melee weapon filtering."""
+        raw_tags = ["equipment", "melee-weapon"]
+        if self.ability:
+            norm_ab = re.sub(r"[^\w]+", "-", self.ability.lower(), flags=re.UNICODE).strip("-")
+            if norm_ab:
+                raw_tags.append(norm_ab)
+        if self.cost:
+            norm_cost = re.sub(r"[^\w]+", "-", self.cost.lower(), flags=re.UNICODE).strip("-")
+            if norm_cost:
+                raw_tags.append(norm_cost)
+        return list(dict.fromkeys(raw_tags))
+
+
+@dataclass
+class MissileWeaponEntry(BaseNoteEntry):
+    """Represents a single parsed missile weapon entry."""
+
+    ability: str = ""
+    init: int | None = None
+    atk: int | None = None
+    dfn: int | None = None
+    dam: int | None = None
+    range: int | None = None
+    strength: int | None = None
+    load: int | None = None
+    cost: str | None = None
+    two_handed: bool = False
+    footnote: str = ""
+    raw_name: str = ""
+    category: str = "Missile Weapon"
+
+    @property
+    def ability_link(self) -> str:
+        """Obsidian wikilink to the weapon's Martial Ability note."""
+        return _format_ability_link(self.ability)
+
+    @property
+    def aliases(self) -> list[str]:
+        """List of aliases including original table name when normalized."""
+        aliases_list = [self.name]
+        if self.raw_name and self.raw_name not in aliases_list:
+            aliases_list.append(self.raw_name)
+        return aliases_list
+
+    @property
+    def tags(self) -> list[str]:
+        """Obsidian tags for missile weapon filtering."""
+        raw_tags = ["equipment", "missile-weapon"]
+        if self.ability:
+            norm_ab = re.sub(r"[^\w]+", "-", self.ability.lower(), flags=re.UNICODE).strip("-")
+            if norm_ab:
+                raw_tags.append(norm_ab)
+        if self.two_handed:
+            raw_tags.append("two-handed")
+        if self.cost:
+            norm_cost = re.sub(r"[^\w]+", "-", self.cost.lower(), flags=re.UNICODE).strip("-")
+            if norm_cost:
+                raw_tags.append(norm_cost)
+        return list(dict.fromkeys(raw_tags))
+
+
+@dataclass
+class NaturalWeaponEntry(BaseNoteEntry):
+    """Represents a single natural weapon entry from the Bestiary Natural Weapons Table."""
+
+    ability: str = "Brawl"
+    init: int | None = None
+    atk: int | None = None
+    dfn: int | None = None
+    dam: int | None = None
+    raw_name: str = ""
+    extra_aliases: list[str] = field(default_factory=list)
+    category: str = "Natural Weapon"
+
+    @property
+    def ability_link(self) -> str:
+        """Obsidian wikilink to the Brawl Ability note."""
+        return _format_ability_link(self.ability)
+
+    @property
+    def aliases(self) -> list[str]:
+        """List of aliases including raw table name and anatomical synonyms."""
+        aliases_list = [self.name]
+        if self.raw_name and self.raw_name not in aliases_list:
+            aliases_list.append(self.raw_name)
+        for alias in self.extra_aliases:
+            if alias and alias not in aliases_list:
+                aliases_list.append(alias)
+        return aliases_list
+
+    @property
+    def tags(self) -> list[str]:
+        """Obsidian tags for natural weapon filtering."""
+        raw_tags = ["equipment", "natural-weapon"]
+        if self.ability:
+            norm_ab = re.sub(r"[^\w]+", "-", self.ability.lower(), flags=re.UNICODE).strip("-")
+            if norm_ab:
+                raw_tags.append(norm_ab)
+        return list(dict.fromkeys(raw_tags))
+
+
+@dataclass
+class CreatureEntry(BaseNoteEntry):
+    """Represents a single parsed creature from Chapter 13: Bestiary."""
+
+    realm: str = "Mundane"  # Mundane, Magic, Faerie, Infernal, Divine
+    might: int | None = None
+    might_form: str | None = None
+    size: int | str | None = None
+    soak: int | str | None = None
+    raw_soak: str = ""
+    confidence: str | None = None
+    creature_group: str | None = None  # e.g., Beast, Daimon, Elemental, Revenant, Corrupt Beast
+    latin_name: str | None = None
+    equipment: list[str] = field(default_factory=list)
+    vis: str | None = None
+    raw_name: str = ""
+    extra_aliases: list[str] = field(default_factory=list)
+    category: str = "Creature"
+
+    @property
+    def aliases(self) -> list[str]:
+        """List of aliases including original heading, Latin name, and shorthand forms."""
+        aliases_list = [self.name]
+        if self.raw_name and self.raw_name not in aliases_list:
+            aliases_list.append(self.raw_name)
+        if self.latin_name and self.latin_name not in aliases_list:
+            aliases_list.append(self.latin_name)
+        for alias in self.extra_aliases:
+            if alias and alias not in aliases_list:
+                aliases_list.append(alias)
+        return aliases_list
+
+    @property
+    def tags(self) -> list[str]:
+        """Obsidian tags for creature filtering."""
+        raw_tags = ["creature", "bestiary"]
+        if self.realm:
+            norm_realm = re.sub(r"[^\w]+", "-", self.realm.lower(), flags=re.UNICODE).strip("-")
+            if norm_realm:
+                raw_tags.append(norm_realm)
+        if self.might_form:
+            for sub_form in re.split(r"\s+(?:and|or)\s+", self.might_form, flags=re.IGNORECASE):
+                norm_form = re.sub(r"[^\w]+", "-", sub_form.lower(), flags=re.UNICODE).strip("-")
+                if norm_form:
+                    raw_tags.append(norm_form)
+        if self.creature_group:
+            norm_group = re.sub(
+                r"[^\w]+", "-", self.creature_group.lower(), flags=re.UNICODE
+            ).strip("-")
+            if norm_group:
+                raw_tags.append(norm_group)
+        return list(dict.fromkeys(raw_tags))

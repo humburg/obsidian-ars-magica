@@ -4,7 +4,12 @@
 from obsidian_ars_magica.bases import (
     format_guideline_bases_block,
     generate_abilities_base,
+    generate_armor_base,
+    generate_bestiary_base,
     generate_flaws_base,
+    generate_melee_weapons_base,
+    generate_missile_weapons_base,
+    generate_natural_weapons_base,
     generate_spells_base,
     generate_virtues_base,
 )
@@ -110,3 +115,91 @@ def test_generate_abilities_base():
     assert "groupBy:\n      property: type" in content
     assert "- formula.name" in content
     assert "column: formula.name" in content
+
+
+def test_generate_armor_base():
+    content = generate_armor_base()
+    assert 'file.inFolder("equipment/armor")' in content
+    assert "formulas:\n  name: 'file.asLink(note.name)'" in content
+    assert "formula.name:\n    displayName: Armor" in content
+    assert "file.name" not in content
+    assert "partial_prot:\n    displayName: Partial Prot" in content
+    assert "partial_load:\n    displayName: Partial Load" in content
+    assert "full_prot:\n    displayName: Full Prot" in content
+    assert "full_load:\n    displayName: Full Load" in content
+    assert "cost:\n    displayName: Cost" in content
+    assert 'name: "All Armor"' in content
+    assert 'name: "By Cost"' in content
+    assert "groupBy:\n      property: cost" in content
+
+
+def test_generate_melee_weapons_base():
+    content = generate_melee_weapons_base()
+    assert 'file.inFolder("equipment/melee-weapons")' in content
+    assert "formulas:\n  name: 'file.asLink(note.name)'" in content
+    assert "formula.name:\n    displayName: Weapon" in content
+    assert "file.name" not in content
+    assert "ability:\n    displayName: Ability" in content
+    assert "init:\n    displayName: Init" in content
+    assert "atk:\n    displayName: Atk" in content
+    assert "dfn:\n    displayName: Dfn" in content
+    assert "dam:\n    displayName: Dam" in content
+    assert "strength:\n    displayName: Str" in content
+    assert "load:\n    displayName: Load" in content
+    assert "cost:\n    displayName: Cost" in content
+    assert 'name: "All Melee Weapons"' in content
+    assert 'name: "By Ability"' in content
+    assert 'name: "By Cost"' in content
+    assert "groupBy:\n      property: ability" in content
+
+
+def test_generate_missile_weapons_base():
+    content = generate_missile_weapons_base()
+    assert 'file.inFolder("equipment/missile-weapons")' in content
+    assert "formulas:\n  name: 'file.asLink(note.name)'" in content
+    assert "formula.name:\n    displayName: Weapon" in content
+    assert "file.name" not in content
+    assert "ability:\n    displayName: Ability" in content
+    assert "range:\n    displayName: Range" in content
+    assert "strength:\n    displayName: Str" in content
+    assert "two_handed:\n    displayName: Two-Handed" in content
+    assert 'name: "All Missile Weapons"' in content
+    assert 'name: "By Ability"' in content
+    assert "groupBy:\n      property: ability" in content
+
+
+def test_generate_natural_weapons_base():
+    content = generate_natural_weapons_base()
+    assert 'file.inFolder("equipment/natural-weapons")' in content
+    assert "formulas:\n  name: 'file.asLink(note.name)'" in content
+    assert "formula.name:\n    displayName: Weapon" in content
+    assert "file.name" not in content
+    assert "ability:\n    displayName: Ability" in content
+    assert "init:\n    displayName: Init" in content
+    assert "atk:\n    displayName: Atk" in content
+    assert "dfn:\n    displayName: Dfn" in content
+    assert "dam:\n    displayName: Dam" in content
+    assert 'name: "All Natural Weapons"' in content
+
+
+def test_generate_bestiary_base():
+    content = generate_bestiary_base()
+    assert 'file.inFolder("bestiary")' in content
+    assert "formulas:\n  name: 'file.asLink(note.name)'" in content
+    assert "formula.name:\n    displayName: Creature" in content
+    assert "file.name" not in content
+    assert "realm:\n    displayName: Realm" in content
+    assert "might:\n    displayName: Might" in content
+    assert "might_form:\n    displayName: Form" in content
+    assert "size:\n    displayName: Size" in content
+    assert "soak:\n    displayName: Soak" in content
+    assert "creature_group:\n    displayName: Group" in content
+    assert "equipment:\n    displayName: Equipment" in content
+    assert 'name: "All Creatures"' in content
+    assert 'name: "By Realm"' in content
+    assert 'name: "By Might"' in content
+    assert 'name: "By Form"' in content
+    assert "groupBy:\n      property: realm" in content
+    assert "groupBy:\n      property: might_form" in content
+    assert "'might != null'" in content
+

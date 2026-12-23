@@ -258,9 +258,9 @@ def parse_spells(text: str) -> list[SpellEntry]:
     ch10_start = len(lines)
     for idx, line in enumerate(lines):
         stripped = line.strip()
-        if stripped == "# Chapter 9: Spells":
+        if stripped.startswith("# Chapter 9:"):
             ch9_start = idx
-        elif stripped == "# Chapter 10: Long Term Events":
+        elif stripped.startswith("# Chapter 10:"):
             ch10_start = idx
             break
 
@@ -307,7 +307,7 @@ def parse_spells(text: str) -> list[SpellEntry]:
 
         entry_lines: list[str] = []
         for l in lines[start_line + 1 : next_start]:
-            if l.startswith(("### ", "## ", "#### ")):
+            if l.startswith(("# ", "## ", "### ", "#### ")):
                 break
             entry_lines.append(l)
 
