@@ -22,9 +22,9 @@ def parse_guidelines(text: str) -> list[GuidelineSection]:
     ch10_start = len(lines)
     for idx, line in enumerate(lines):
         stripped = line.strip()
-        if stripped == "# Chapter 9: Spells":
+        if stripped.startswith("# Chapter 9:"):
             ch9_start = idx
-        elif stripped == "# Chapter 10: Long Term Events":
+        elif stripped.startswith("# Chapter 10:"):
             ch10_start = idx
             break
 

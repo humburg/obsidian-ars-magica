@@ -299,3 +299,36 @@ Soothes a wild animal.
     assert spell.total_magnitudes == 2
 
 
+def test_parse_spells_stops_at_chapter_10_regardless_of_title():
+    text = """# Chapter 9: Spells
+
+### Rego Vim Spells
+
+#### LEVEL 15
+
+##### Gather the Essence of the Beast
+R: Touch, D: Mom, T: Ind
+Concentrates raw vis in a corpse.
+(Base 10, +1 Touch)
+
+# Chapter 10: Long-Term Events
+
+## Experience and Advancement
+
+# Chapter 11: Obstacles
+
+##### Scuffle Effects
+| Wound Level | Effect |
+
+# Chapter 13: Bestiary
+
+##### Corrupted Beast
+*Minor Supernatural Flaw, animals only*
+"""
+    spells = parse_spells(text)
+    assert len(spells) == 1
+    assert spells[0].name == "Gather the Essence of the Beast"
+    assert "# Chapter 10" not in spells[0].body
+
+
+

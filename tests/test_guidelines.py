@@ -135,3 +135,30 @@ Intro text.
     assert sec.guidelines_by_level[0].bullets == ["Create a tiny insect"]
 
 
+def test_parse_guidelines_stops_at_chapter_10_regardless_of_title():
+    text = """# Chapter 9: Spells
+
+### Creo Animal Guidelines
+
+Intro text.
+
+| Level | Creo Animal Guideline |
+| ----- | --------------------- |
+| 5 | • Create a tiny insect |
+
+# Chapter 10: Long-Term Events
+
+### Rego Vim Guidelines
+
+| Level | Rego Vim Guideline |
+| ----- | ------------------ |
+| 10 | • Should not be parsed |
+"""
+    guidelines = parse_guidelines(text)
+    assert len(guidelines) == 1
+    assert guidelines[0].primary_arts == "CrAn"
+    assert len(guidelines[0].guidelines_by_level) == 1
+    assert guidelines[0].guidelines_by_level[0].level == 5
+
+
+
