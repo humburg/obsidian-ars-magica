@@ -419,3 +419,61 @@ def test_extract_equipment_from_core_rules():
     assert missile_by_name["Long Bow"].ability == "Bows"
     assert missile_by_name["Long Bow"].init == -2
     assert missile_by_name["Long Bow"].range == 30
+
+
+def test_extract_equipment_rewrites_local_links_in_descriptions_and_footnotes(tmp_path: Path):
+    text = """# Chapter 11: Obstacles
+
+### Armor
+
+#### Materials
+
+Chain mail offers flexible metal protection (see [page 401](#page-401)).
+
+#### Armor Table
+
+| Material | Partial Prot | Load | Full Prot | Load | Cost |
+| --- | --- | --- | --- | --- | --- |
+| Chain Mail | 6 | 4 | 9 | 6 | Exp. |
+
+### Melee Weapon Statistics
+
+| | Ability | Init | Atk | Dfn | Dam | Str | Load | Cost |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Club* | Brawl | +1 | +2 | +1 | +3 | –1 | 1 | Inexp. |
+
+\\* See [page 402](#page-402) for improvised weapons.
+
+### Missile Weapon Statistics
+
+| Weapon | Ability | Init | Atk | Def | Dam | Range | Str | Load | Cost |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Bow, Long* | Bow | –2 | +4 | 0 | +8 | 30 | +2 | 2 | Exp. |
+
+\\* Requires two free hands (see [page 403](#page-403)).
+
+### Weapon Descriptions
+
+#### Brawling Weapons
+
+**Club:** Simple wooden club (see [*City & Guild*, page 65](<Ars Magica 5e - City & Guild.md#page-65>)).
+
+#### Missile Weapons
+
+**Bow, Long:** English longbow.
+
+## Encumbrance
+"""
+    doc_path = tmp_path / "Core Rules.md"
+    doc_path.write_text(text, encoding="utf-8")
+
+    armor, melee, missile = extract_equipment(doc_path)
+    assert "[[sources/Core Rules#page-401|page 401]]" in armor[0].body
+    assert "[[sources/Core Rules#page-402|page 402]]" in melee[0].footnote
+    assert (
+        "[[sources/Ars Magica 5e - City & Guild#page-65|*City & Guild*, page 65]]"
+        in melee[0].body
+    )
+    assert missile[0].two_handed is True
+    assert "[[sources/Core Rules#page-403|page 403]]" in missile[0].footnote
+

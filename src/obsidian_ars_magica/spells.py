@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 from obsidian_ars_magica.bases import generate_spells_base
-from obsidian_ars_magica.formatters import dump_frontmatter, yaml_quote
+from obsidian_ars_magica.formatters import dump_frontmatter, rewrite_local_links, yaml_quote
 from obsidian_ars_magica.guidelines import (
     export_guidelines,
     extract_guidelines,
@@ -249,7 +249,7 @@ def calculate_magnitudes_and_base(
     return base_level, add_mag, add_modifiers, raw_design
 
 
-def parse_spells(text: str) -> list[SpellEntry]:
+def parse_spells(text: str, source_stem: str | None = None) -> list[SpellEntry]:
     """Parse Ars Magica core rules markdown text and extract all Spells."""
     lines = text.splitlines()
 
@@ -365,7 +365,7 @@ def parse_spells(text: str) -> list[SpellEntry]:
             additional_modifiers=add_mods,
             raw_rdt=raw_rdt,
             raw_design=raw_design,
-            body=raw_body,
+            body=rewrite_local_links(raw_body, source_stem=source_stem),
             source_line=start_line + 1,
         )
         spells.append(spell)
@@ -377,7 +377,7 @@ def extract_spells(source_path: Path | str) -> list[SpellEntry]:
     """Parse Ars Magica core rules markdown file and extract all Spells."""
     source = Path(source_path)
     content = source.read_text(encoding="utf-8")
-    return parse_spells(content)
+    return parse_spells(content, source_stem=source.stem)
 
 
 def format_spell_frontmatter(spell: SpellEntry) -> str:

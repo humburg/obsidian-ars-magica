@@ -533,11 +533,12 @@ def test_extract_bestiary_from_core_rules():
 
 
 def test_all_bestiary_wikilinks_resolve_in_full_vault(tmp_path: Path):
-    """End-to-end check: every [[wikilink]] in every Bestiary/equipment note resolves to an exported note."""
+    """End-to-end check: every [[wikilink]] in Bestiary/equipment notes resolves to an exported note or reviewed source book."""
     assert CORE_RULES_PATH.exists()
     export_all(CORE_RULES_PATH, tmp_path)
 
     exported_stems = {p.stem for p in tmp_path.rglob("*.md")}
+    reviewed_stems = {p.stem for p in CORE_RULES_PATH.parent.glob("*.md")}
     link_re = re.compile(r"\[\[([^\]|#]+)")
 
     checked_dirs = [
@@ -548,11 +549,65 @@ def test_all_bestiary_wikilinks_resolve_in_full_vault(tmp_path: Path):
     ]
 
     unresolved: list[tuple[str, str]] = []
+    source_link_count = 0
     for folder in checked_dirs:
         for md_file in folder.glob("*.md"):
             text = md_file.read_text(encoding="utf-8")
             for target in link_re.findall(text):
-                if target not in exported_stems:
+                if target.startswith("sources/"):
+                    source_link_count += 1
+                    book_stem = target.removeprefix("sources/")
+                    if book_stem not in reviewed_stems:
+                        unresolved.append((md_file.name, target))
+                elif target not in exported_stems:
                     unresolved.append((md_file.name, target))
 
+    assert source_link_count > 0
     assert unresolved == [], f"Unresolved wikilinks found: {unresolved}"
+
+
+def test_extract_bestiary_rewrites_local_links_in_creatures_and_natural_weapons(tmp_path: Path):
+    text = """# Chapter 13: Bestiary
+
+## Creatures of Magic
+
+### Chnoubis the Serpent
+
+Magic Might: 30 (Mentem)
+
+Characteristics: Cun +2, Per +2, Pre 0, Com +1, Str +3, Sta +3, Dex +1, Qik +1
+
+Size: +1
+
+Powers:
+- Augury: Uses Divination & Augury (see [*The Mysteries Revised Edition*, page 58](<Ars Magica 5e - The Mysteries (Revised).md#chapter-seven-divination--augury>)).
+
+Equipment: Strikes as a bludgeon (see [page 400](#page-400)).
+
+Soak: +5
+
+## Creating Mundane Beasts
+
+### 7. Putting It All Together
+
+**Constriction:** Based on grappling ([page 398](#page-398)), Init 0, Atk +3, Dfn 0, Dam n/a. Victim suffers deprivation ([page 407](#page-407)).
+
+# Chapter 14: Mythic Europe
+"""
+    doc_path = tmp_path / "Core Rules.md"
+    doc_path.write_text(text, encoding="utf-8")
+
+    creatures, natural_weapons, _, _ = extract_bestiary(doc_path)
+    assert len(creatures) == 1
+    body = creatures[0].body
+    assert "[[Bludgeon|bludgeon]]" in body
+    assert "[[sources/Core Rules#page-400|page 400]]" in body
+    assert (
+        "[[sources/Ars Magica 5e - The Mysteries (Revised)#chapter-seven-divination--augury|*The Mysteries Revised Edition*, page 58]]"
+        in body
+    )
+
+    constriction = next(w for w in natural_weapons if w.name == "Constriction")
+    assert "[[sources/Core Rules#page-398|page 398]]" in constriction.body
+    assert "[[sources/Core Rules#page-407|page 407]]" in constriction.body
+

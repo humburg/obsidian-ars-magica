@@ -331,4 +331,29 @@ Concentrates raw vis in a corpse.
     assert "# Chapter 10" not in spells[0].body
 
 
+def test_extract_spells_rewrites_local_links(tmp_path: Path):
+    text = """# Chapter 9: Spells
+
+### Rego Vim Spells
+
+#### GENERAL
+
+##### Aegis of the Hearth
+R: Touch, D: Year, T: Bound, Ritual
+It was a Major Breakthrough (see [page 277](#the-breakthrough)).
+(General)
+
+# Chapter 10: Long-Term Events
+"""
+    doc_path = tmp_path / "Core Rules.md"
+    doc_path.write_text(text, encoding="utf-8")
+
+    spells = extract_spells(doc_path)
+    assert len(spells) == 1
+    assert spells[0].ritual is True
+    assert spells[0].base_level == "General"
+    assert "[[sources/Core Rules#the-breakthrough|page 277]]" in spells[0].body
+
+
+
 

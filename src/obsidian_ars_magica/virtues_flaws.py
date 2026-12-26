@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from obsidian_ars_magica.bases import generate_flaws_base, generate_virtues_base
-from obsidian_ars_magica.formatters import dump_frontmatter, yaml_quote
+from obsidian_ars_magica.formatters import dump_frontmatter, rewrite_local_links, yaml_quote
 from obsidian_ars_magica.models import VirtueFlawEntry
 
 KNOWN_COSTS = [
@@ -109,6 +109,7 @@ def _parse_section_entries(
     start_line_idx: int,
     end_line_idx: int,
     category: str,
+    source_stem: str | None = None,
 ) -> list[VirtueFlawEntry]:
     """Parse Level 4 entries within a given line range."""
     entries: list[VirtueFlawEntry] = []
@@ -143,7 +144,10 @@ def _parse_section_entries(
                 next_entry += 1
 
             body_lines = lines[k:next_entry]
-            body_text = "".join(body_lines).strip()
+            body_text = rewrite_local_links(
+                "".join(body_lines).strip(),
+                source_stem=source_stem,
+            )
 
             entry = VirtueFlawEntry(
                 name=entry_name,
@@ -166,6 +170,7 @@ def _parse_section_entries(
 def parse_virtues_and_flaws(
     text: str,
     source_label: str = "source",
+    source_stem: str | None = None,
 ) -> tuple[list[VirtueFlawEntry], list[VirtueFlawEntry]]:
     """Extract all Virtues and Flaws from rules markdown text.
 
@@ -202,8 +207,12 @@ def parse_virtues_and_flaws(
             f"Flaws={flaws_start}, Chapter5={chapter_5_idx}"
         )
 
-    virtues = _parse_section_entries(lines, virtues_start, list_of_flaws_idx, "Virtue")
-    flaws = _parse_section_entries(lines, flaws_start, chapter_5_idx, "Flaw")
+    virtues = _parse_section_entries(
+        lines, virtues_start, list_of_flaws_idx, "Virtue", source_stem=source_stem
+    )
+    flaws = _parse_section_entries(
+        lines, flaws_start, chapter_5_idx, "Flaw", source_stem=source_stem
+    )
 
     return virtues, flaws
 
@@ -214,7 +223,7 @@ def extract_virtues_and_flaws(
     """Extract all Virtues and Flaws from the core rules markdown file."""
     path = Path(file_path)
     content = path.read_text(encoding="utf-8")
-    return parse_virtues_and_flaws(content, source_label=str(file_path))
+    return parse_virtues_and_flaws(content, source_label=str(file_path), source_stem=path.stem)
 
 
 def export_virtues_and_flaws(

@@ -9,7 +9,7 @@ from obsidian_ars_magica.bases import (
     generate_melee_weapons_base,
     generate_missile_weapons_base,
 )
-from obsidian_ars_magica.formatters import dump_frontmatter
+from obsidian_ars_magica.formatters import dump_frontmatter, rewrite_local_links
 from obsidian_ars_magica.models import (
     ArmorEntry,
     MeleeWeaponEntry,
@@ -352,6 +352,7 @@ def _lookup_weapon_description(
 def parse_equipment(
     text: str,
     source_label: str = "source",
+    source_stem: str | None = None,
 ) -> tuple[list[ArmorEntry], list[MeleeWeaponEntry], list[MissileWeaponEntry]]:
     """Parse Armor, Melee Weapons, and Missile Weapons from core rules markdown text.
 
@@ -417,7 +418,10 @@ def parse_equipment(
         if len(cells) < 6:
             continue
         display_name, clean_table_name, _ = normalize_equipment_name(cells[0])
-        body = _match_armor_description(display_name, clean_table_name, row_i, armor_sentences)
+        body = rewrite_local_links(
+            _match_armor_description(display_name, clean_table_name, row_i, armor_sentences),
+            source_stem=source_stem,
+        )
         armor_entries.append(
             ArmorEntry(
                 name=display_name,
@@ -447,9 +451,15 @@ def parse_equipment(
             continue
         display_name, clean_table_name, fn_stars = normalize_equipment_name(cells[0])
         ability = normalize_weapon_ability(cells[1])
-        footnote = melee_footnotes.get(fn_stars, "") if fn_stars else ""
-        body = _lookup_weapon_description(
-            display_name, clean_table_name, ability, desc_by_section, desc_global
+        footnote = rewrite_local_links(
+            melee_footnotes.get(fn_stars, "") if fn_stars else "",
+            source_stem=source_stem,
+        )
+        body = rewrite_local_links(
+            _lookup_weapon_description(
+                display_name, clean_table_name, ability, desc_by_section, desc_global
+            ),
+            source_stem=source_stem,
         )
         melee_entries.append(
             MeleeWeaponEntry(
@@ -478,10 +488,14 @@ def parse_equipment(
             continue
         display_name, clean_table_name, fn_stars = normalize_equipment_name(cells[0])
         ability = normalize_weapon_ability(cells[1])
-        footnote = missile_footnotes.get(fn_stars, "") if fn_stars else ""
-        two_handed = "two free hands" in footnote.lower()
-        body = _lookup_weapon_description(
-            display_name, clean_table_name, ability, desc_by_section, desc_global
+        raw_footnote = missile_footnotes.get(fn_stars, "") if fn_stars else ""
+        two_handed = "two free hands" in raw_footnote.lower()
+        footnote = rewrite_local_links(raw_footnote, source_stem=source_stem)
+        body = rewrite_local_links(
+            _lookup_weapon_description(
+                display_name, clean_table_name, ability, desc_by_section, desc_global
+            ),
+            source_stem=source_stem,
         )
         missile_entries.append(
             MissileWeaponEntry(
@@ -512,7 +526,7 @@ def extract_equipment(
     """Extract all Armor, Melee Weapons, and Missile Weapons from the core rules markdown file."""
     path = Path(file_path)
     content = path.read_text(encoding="utf-8")
-    return parse_equipment(content, source_label=str(file_path))
+    return parse_equipment(content, source_label=str(file_path), source_stem=path.stem)
 
 
 def format_armor_frontmatter(entry: ArmorEntry) -> str:

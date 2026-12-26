@@ -161,4 +161,38 @@ Intro text.
     assert guidelines[0].guidelines_by_level[0].level == 5
 
 
+def test_extract_guidelines_rewrites_local_links_in_intro_and_bullets(tmp_path: Path):
+    text = """# Chapter 9: Spells
+
+### Creo Vim Guidelines
+
+See [page 8](#page-8) for general rules.
+
+| Level | Creo Vim Guideline |
+| ----- | ------------------ |
+| 5 | • Modify Arcane Connection decay on [page 220](#page-220) and [page 250](#page-250). |
+
+### Creo Vim Spells
+
+# Chapter 10: Long-Term Events
+"""
+    doc_path = tmp_path / "Core Rules.md"
+    doc_path.write_text(text, encoding="utf-8")
+
+    guidelines = extract_guidelines(doc_path)
+    assert len(guidelines) == 1
+    sec = guidelines[0]
+    assert "[[sources/Core Rules#page-8|page 8]]" in sec.intro_body
+    assert (
+        "[[sources/Core Rules#page-220|page 220]]" in sec.guidelines_by_level[0].bullets[0]
+    )
+    assert (
+        "[[sources/Core Rules#page-250|page 250]]" in sec.guidelines_by_level[0].bullets[0]
+    )
+    rendered = format_guideline_markdown(sec)
+    assert "```base" in rendered
+    assert 'file.inFolder("spells")' in rendered
+
+
+
 
