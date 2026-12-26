@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 from obsidian_ars_magica.bases import format_guideline_bases_block
-from obsidian_ars_magica.formatters import dump_frontmatter
+from obsidian_ars_magica.formatters import dump_frontmatter, rewrite_local_links
 from obsidian_ars_magica.models import (
     FORMS,
     TECHNIQUES,
@@ -14,7 +14,7 @@ from obsidian_ars_magica.models import (
 )
 
 
-def parse_guidelines(text: str) -> list[GuidelineSection]:
+def parse_guidelines(text: str, source_stem: str | None = None) -> list[GuidelineSection]:
     """Parse Ars Magica core rules markdown text and extract all 50 Spell Guideline sections."""
     lines = text.splitlines()
 
@@ -67,7 +67,10 @@ def parse_guidelines(text: str) -> list[GuidelineSection]:
                 else:
                     intro_lines.append(l)
 
-            intro_body = "\n".join(intro_lines).strip()
+            intro_body = rewrite_local_links(
+                "\n".join(intro_lines).strip(),
+                source_stem=source_stem,
+            )
 
             levels_dict: dict[int | str, list[str]] = {}
 
@@ -94,7 +97,9 @@ def parse_guidelines(text: str) -> list[GuidelineSection]:
                     for b in raw_bullets:
                         cb = re.sub(r"^[•\-\*]\s*", "", b).strip()
                         if cb:
-                            clean_bullets.append(cb)
+                            clean_bullets.append(
+                                rewrite_local_links(cb, source_stem=source_stem)
+                            )
 
                     if level_key not in levels_dict:
                         levels_dict[level_key] = []
@@ -121,7 +126,7 @@ def extract_guidelines(source_path: Path | str) -> list[GuidelineSection]:
     """Parse Ars Magica core rules markdown file and extract all 50 Spell Guideline sections."""
     source = Path(source_path)
     content = source.read_text(encoding="utf-8")
-    return parse_guidelines(content)
+    return parse_guidelines(content, source_stem=source.stem)
 
 
 def format_guideline_frontmatter(section: GuidelineSection) -> str:

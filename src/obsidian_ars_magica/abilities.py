@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 from obsidian_ars_magica.bases import generate_abilities_base
-from obsidian_ars_magica.formatters import dump_frontmatter, yaml_quote
+from obsidian_ars_magica.formatters import dump_frontmatter, rewrite_local_links, yaml_quote
 from obsidian_ars_magica.models import AbilityEntry
 
 
@@ -83,7 +83,11 @@ def _clean_heading_name(raw_heading: str) -> tuple[str, bool]:
     return cleaned, has_star
 
 
-def parse_abilities(text: str, source_label: str = "source") -> list[AbilityEntry]:
+def parse_abilities(
+    text: str,
+    source_label: str = "source",
+    source_stem: str | None = None,
+) -> list[AbilityEntry]:
     """Parse all Abilities from markdown rules text."""
     lines = text.splitlines(keepends=True)
 
@@ -211,7 +215,7 @@ def parse_abilities(text: str, source_label: str = "source") -> list[AbilityEntr
             specialties=specialties,
             untrained=can_be_used_untrained,
             category="Ability",
-            body=raw_body,
+            body=rewrite_local_links(raw_body, source_stem=source_stem),
             source_line=source_line,
         )
         entries.append(entry)
@@ -225,7 +229,7 @@ def extract_abilities(
     """Extract all Abilities from the core rules markdown file."""
     path = Path(file_path)
     content = path.read_text(encoding="utf-8")
-    return parse_abilities(content, source_label=str(file_path))
+    return parse_abilities(content, source_label=str(file_path), source_stem=path.stem)
 
 
 def export_abilities(

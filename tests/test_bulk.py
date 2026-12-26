@@ -145,7 +145,7 @@ SYNTHETIC_CORE_RULES = """# Chapter 4: Virtues and Flaws
 
 #### Affinity with Art
 *Minor, Hermetic*<br>
-Study totals with that Art are increased.
+Study totals with that Art are increased (see [page 48](#page-48) and [*Covenants*, page 11](<Ars Magica 5e - Covenants.md#minor-site-hooks>)).
 
 ## List of Flaws
 [Afflicted Tongue](#afflicted-tongue)
@@ -314,4 +314,11 @@ def test_export_all_synthetic_end_to_end(tmp_path: Path):
     assert (output_dir / "natural-weapons.base").exists()
     assert (output_dir / "bestiary.base").exists()
     assert not (output_dir / "guidelines.base").exists()
+    # extract-all does not copy reference books into sources/ (handled by release workflow)
+    assert not (output_dir / "sources").exists()
+
+    # Verify local links in extracted notes point to sources/
+    virtue_text = (output_dir / "virtues" / "Affinity-with-Art.md").read_text(encoding="utf-8")
+    assert "[[sources/synthetic_rules#page-48|page 48]]" in virtue_text
+    assert "[[sources/Ars Magica 5e - Covenants#minor-site-hooks|*Covenants*, page 11]]" in virtue_text
 

@@ -305,3 +305,49 @@ Excessive pride.
     assert flaws[0].cost == "Minor"
     assert flaws[0].types == ["Personality"]
 
+
+def test_extract_virtues_and_flaws_rewrites_local_links(tmp_path: Path):
+    sample = """# Chapter 4: Virtues and Flaws
+
+## List of Virtues
+[Aristotelian Training](#aristotelian-training)
+
+## Virtues
+
+#### Aristotelian Training
+*Minor, General*<br>
+See [page 48](#page-48) and [*Art and Academe*, page 103](<Ars Magica 5e - Art & Academe.md#grammar>).
+
+## List of Flaws
+[Bound Magic](#bound-magic)
+
+## Flaws
+
+#### Bound Magic
+*Minor, Hermetic*<br>
+Compare with [page 85](#harnessed-magic) and [*Covenants*, page 11](<Ars Magica 5e - Covenants.md#minor-site-hooks>).
+
+# Chapter 5: Abilities
+"""
+    doc_path = tmp_path / "Ars Magica - Definitive Edition (Core Rules).md"
+    doc_path.write_text(sample, encoding="utf-8")
+
+    virtues, flaws = extract_virtues_and_flaws(doc_path)
+    assert (
+        "[[sources/Ars Magica - Definitive Edition (Core Rules)#page-48|page 48]]"
+        in virtues[0].body
+    )
+    assert (
+        "[[sources/Ars Magica 5e - Art & Academe#grammar|*Art and Academe*, page 103]]"
+        in virtues[0].body
+    )
+    assert (
+        "[[sources/Ars Magica - Definitive Edition (Core Rules)#harnessed-magic|page 85]]"
+        in flaws[0].body
+    )
+    assert (
+        "[[sources/Ars Magica 5e - Covenants#minor-site-hooks|*Covenants*, page 11]]"
+        in flaws[0].body
+    )
+
+

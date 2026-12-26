@@ -43,6 +43,11 @@ jobs:
         run: |
           obsidian-ars-magica extract-all --output output
 
+      - name: Include full reference books
+        run: |
+          mkdir -p output/sources
+          cp Ars-Magica-Open-License/reviewed/*.md output/sources/
+
       - name: Include licensing and attribution
         run: |
           cp LICENSE output/LICENSE.md

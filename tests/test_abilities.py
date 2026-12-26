@@ -287,3 +287,33 @@ Handling horses.
     assert abilities[0].untrained is True
     assert abilities[0].specialties == ["horses"]
 
+
+def test_extract_abilities_rewrites_local_links(tmp_path: Path):
+    sample = """# Chapter 5: Abilities
+
+## Abilities by Type
+
+#### General Abilities
+
+[Chirurgy\\*](#chirurgy)<br>
+
+## Ability List
+
+#### Chirurgy* (kie-RUHR-gee)
+Middle Ages-style surgery. See [page 405](#page-405) for rules.<br>
+*Specialties:* cauterization, diagnosis. (General)
+
+# Chapter 6: Covenants
+"""
+    doc_path = tmp_path / "Core Rules.md"
+    doc_path.write_text(sample, encoding="utf-8")
+
+    abilities = extract_abilities(doc_path)
+    assert len(abilities) == 1
+    assert abilities[0].name == "Chirurgy"
+    assert abilities[0].ability_type == "General"
+    assert abilities[0].untrained is False
+    assert abilities[0].specialties == ["cauterization", "diagnosis"]
+    assert "[[sources/Core Rules#page-405|page 405]]" in abilities[0].body
+
+

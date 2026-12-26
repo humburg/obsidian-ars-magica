@@ -14,7 +14,11 @@ from obsidian_ars_magica.equipment import (
     format_signed_stat,
     parse_stat_int,
 )
-from obsidian_ars_magica.formatters import dump_frontmatter, sanitize_filename
+from obsidian_ars_magica.formatters import (
+    dump_frontmatter,
+    rewrite_local_links,
+    sanitize_filename,
+)
 from obsidian_ars_magica.models import (
     FORMS,
     ArmorEntry,
@@ -633,6 +637,7 @@ def _parse_natural_weapons_from_chapter(
     scope_start: int,
     scope_end: int,
     has_lashing_tail: bool,
+    source_stem: str | None = None,
 ) -> list[NaturalWeaponEntry]:
     """Parse natural weapons from the Chapter 13 Natural Weapons Table and Qualities."""
     entries: list[NaturalWeaponEntry] = []
@@ -704,7 +709,7 @@ def _parse_natural_weapons_from_chapter(
                         atk=parse_stat_int(stat_m.group(2)),
                         dfn=parse_stat_int(stat_m.group(3)),
                         dam=parse_stat_int(stat_m.group(4)),
-                        body=desc,
+                        body=rewrite_local_links(desc, source_stem=source_stem),
                         source_line=idx + 1,
                     )
                 )
@@ -789,6 +794,7 @@ def _extract_bestiary_extra_equipment(
 def parse_bestiary(
     text: str,
     source_label: str = "source",
+    source_stem: str | None = None,
 ) -> tuple[
     list[CreatureEntry],
     list[NaturalWeaponEntry],
@@ -915,6 +921,7 @@ def parse_bestiary(
 
         is_horse = latin_name == "Equus" or "horse" in display_name.lower()
         body_text, equipment_links = _format_and_link_body(enriched_lines, is_horse=is_horse)
+        body_text = rewrite_local_links(body_text, source_stem=source_stem)
 
         if _make_wikilink("Lashing Tail") in equipment_links:
             has_lashing_tail = True
@@ -941,7 +948,7 @@ def parse_bestiary(
         )
 
     natural_weapons = _parse_natural_weapons_from_chapter(
-        lines, scope_start, scope_end, has_lashing_tail=has_lashing_tail
+        lines, scope_start, scope_end, has_lashing_tail=has_lashing_tail, source_stem=source_stem
     )
     extra_armor, extra_melee = _extract_bestiary_extra_equipment(creatures)
 
@@ -959,7 +966,7 @@ def extract_bestiary(
     """Extract all Bestiary creatures, natural weapons, and extra equipment from core rules."""
     path = Path(file_path)
     content = path.read_text(encoding="utf-8")
-    return parse_bestiary(content, source_label=str(file_path))
+    return parse_bestiary(content, source_label=str(file_path), source_stem=path.stem)
 
 
 def format_natural_weapon_frontmatter(entry: NaturalWeaponEntry) -> str:

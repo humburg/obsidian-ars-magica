@@ -39,7 +39,8 @@ def test_format_guideline_bases_block():
     assert 'name: "Known Spells"' in block
     assert "type: table" in block
     assert "- formula.name" in block
-    assert "column: level" in block
+    assert "property: level" in block
+    assert "column:" not in block
     assert "direction: ASC" in block
 
 
@@ -62,7 +63,9 @@ def test_generate_spells_base():
     assert "groupBy:\n      property: arts" in content
     assert "'ritual == true'" in content
     assert "- formula.name" in content
-    assert "column: formula.name" in content
+    assert "property: formula.name" in content
+    assert "property: level" in content
+    assert "column:" not in content
 
 
 def test_generate_virtues_base():
@@ -80,7 +83,8 @@ def test_generate_virtues_base():
     assert 'name: "By Cost"' in content
     assert "groupBy:\n      property: cost" in content
     assert "- formula.name" in content
-    assert "column: formula.name" in content
+    assert "property: formula.name" in content
+    assert "column:" not in content
 
 
 def test_generate_flaws_base():
@@ -98,7 +102,8 @@ def test_generate_flaws_base():
     assert 'name: "By Cost"' in content
     assert "groupBy:\n      property: cost" in content
     assert "- formula.name" in content
-    assert "column: formula.name" in content
+    assert "property: formula.name" in content
+    assert "column:" not in content
 
 
 def test_generate_abilities_base():
@@ -114,7 +119,8 @@ def test_generate_abilities_base():
     assert 'name: "By Type"' in content
     assert "groupBy:\n      property: type" in content
     assert "- formula.name" in content
-    assert "column: formula.name" in content
+    assert "property: formula.name" in content
+    assert "column:" not in content
 
 
 def test_generate_armor_base():
@@ -131,6 +137,8 @@ def test_generate_armor_base():
     assert 'name: "All Armor"' in content
     assert 'name: "By Cost"' in content
     assert "groupBy:\n      property: cost" in content
+    assert "property: partial_prot" in content
+    assert "column:" not in content
 
 
 def test_generate_melee_weapons_base():
@@ -151,6 +159,8 @@ def test_generate_melee_weapons_base():
     assert 'name: "By Ability"' in content
     assert 'name: "By Cost"' in content
     assert "groupBy:\n      property: ability" in content
+    assert "property: formula.name" in content
+    assert "column:" not in content
 
 
 def test_generate_missile_weapons_base():
@@ -166,6 +176,8 @@ def test_generate_missile_weapons_base():
     assert 'name: "All Missile Weapons"' in content
     assert 'name: "By Ability"' in content
     assert "groupBy:\n      property: ability" in content
+    assert "property: formula.name" in content
+    assert "column:" not in content
 
 
 def test_generate_natural_weapons_base():
@@ -180,6 +192,8 @@ def test_generate_natural_weapons_base():
     assert "dfn:\n    displayName: Dfn" in content
     assert "dam:\n    displayName: Dam" in content
     assert 'name: "All Natural Weapons"' in content
+    assert "property: formula.name" in content
+    assert "column:" not in content
 
 
 def test_generate_bestiary_base():
@@ -202,4 +216,7 @@ def test_generate_bestiary_base():
     assert "groupBy:\n      property: realm" in content
     assert "groupBy:\n      property: might_form" in content
     assert "'might != null'" in content
+    assert "property: formula.name" in content
+    assert "property: might" in content
+    assert "column:" not in content
 

@@ -13,7 +13,7 @@ The `obsidian-ars-magica` package parses reviewed markdown rules from the Ars Ma
 
 Each generated note is augmented with:
 - **YAML Frontmatter**: Standardized metadata (names, categories, types, costs, tags, aliases) optimized for Obsidian Properties and search.
-- **Wikilinks & Anchors**: Spells link directly to their corresponding Spell Guideline base levels (e.g., `[[Creo-Ignem-Guidelines#Level 5|Creo Ignem Base 5]]`).
+- **Wikilinks & Anchors**: Spells link directly to their corresponding Spell Guideline base levels (e.g., `[[Creo-Ignem-Guidelines#Level 5|Creo Ignem Base 5]]`), and local rules or cross-book Markdown links inside extracted notes are automatically rewritten to Obsidian wikilinks targeting the full reference books in `sources/` (e.g., `[[sources/Ars Magica - Definitive Edition (Core Rules)#page-405|page 405]]`).
 - **Obsidian Callouts**: Rich visual summaries formatted with metadata callouts (`> [!metadata]`).
 - **Block IDs**: Spell Guideline level bullet points include stable block IDs (e.g., `^crig-5-1`) for precise referencing.
 - **Obsidian Bases Integration**: Standalone `.base` database files (`spells.base`, `virtues.base`, `flaws.base`, `abilities.base`, `armor.base`, `melee-weapons.base`, `missile-weapons.base`, `natural-weapons.base`, `bestiary.base`) and embedded Bases table views (` ```base `) in Guideline notes for native, interactive querying in Obsidian (requires Obsidian v1.9+ core Bases plugin).
@@ -40,11 +40,13 @@ The CLI provides dedicated extraction tools for individual systems as well as a 
 
 ### Quick Start: Pre-built Release Bundles
 
-If you want the generated Obsidian vault notes and `.base` database files without running the Python tooling locally, pre-built zip archives are automatically bundled by GitHub Actions and attached to every GitHub Release:
+If you want the generated Obsidian vault notes, `.base` database files, and full reference books without running the Python tooling locally, pre-built zip archives are automatically bundled by GitHub Actions and attached to every GitHub Release:
 - `obsidian-ars-magica-notes-v<version>.zip`: Release-tagged archive.
 - `obsidian-ars-magica-notes.zip`: Stable release asset name.
 
-Simply download the zip file and extract it directly into your Obsidian vault folder.
+Each release archive also includes the full reviewed *Ars Magica* Open License books from `Ars-Magica-Open-License/reviewed/` inside a `sources/` folder (excluding the split-chapters subfolder), so cross-references in extracted notes resolve directly to the corresponding source book.
+
+Simply download the zip file and extract it directly into your Obsidian vault folder. (To jump directly to `#page-N` and GitHub-style heading anchors inside the full books in `sources/`, you can optionally install the Obsidian community plugin [GFM Heading Links](https://community.obsidian.md/plugins/gfm-heading-links).)
 
 ### Requirements
 - **Python**: Requires Python **3.15** or higher (`>=3.15`). Tested with Python 3.15.

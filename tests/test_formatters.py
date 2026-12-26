@@ -1,7 +1,13 @@
 # SPDX-License-Identifier: MIT
 """Unit tests for formatters utility module."""
 
-from obsidian_ars_magica.formatters import dump_frontmatter, sanitize_filename, yaml_quote
+from obsidian_ars_magica.formatters import (
+    SOURCES_FOLDER,
+    dump_frontmatter,
+    rewrite_local_links,
+    sanitize_filename,
+    yaml_quote,
+)
 
 
 def test_yaml_quote_escaping():
@@ -35,4 +41,64 @@ def test_dump_frontmatter_types():
     assert "empty_list: []" in fm
     assert "tags:\n  - \"spell\"\n  - \"creo\"\n  - \"ignem\"" in fm
     assert "none_val:" in fm
+
+
+def test_rewrite_local_links_same_file_anchors():
+    text = "See [page 405](#page-405) and [The Breakthrough](#the-breakthrough) for rules."
+    result = rewrite_local_links(text, source_stem="Ars Magica - Definitive Edition (Core Rules)")
+    assert result == (
+        "See [[sources/Ars Magica - Definitive Edition (Core Rules)#page-405|page 405]] "
+        "and [[sources/Ars Magica - Definitive Edition (Core Rules)#the-breakthrough|The Breakthrough]] "
+        "for rules."
+    )
+
+
+def test_rewrite_local_links_same_file_anchor_without_source_stem():
+    text = "See [page 405](#page-405) and [empty](#)."
+    assert rewrite_local_links(text, source_stem=None) == text
+
+
+def test_rewrite_local_links_cross_book_angle_brackets():
+    text = (
+        "See [*Art and Academe*, page 103](<Ars Magica 5e - Art & Academe.md#grammar>), "
+        "[*The Mysteries Revised Edition*, page 58](<Ars Magica 5e - The Mysteries (Revised).md#chapter-seven-divination--augury>), "
+        "and [*The Cradle and the Crescent*, from page 162](<Ars Magica 5e - Magic - The Cradle & the Crescent.md>)."
+    )
+    result = rewrite_local_links(text)
+    assert result == (
+        "See [[sources/Ars Magica 5e - Art & Academe#grammar|*Art and Academe*, page 103]], "
+        "[[sources/Ars Magica 5e - The Mysteries (Revised)#chapter-seven-divination--augury|*The Mysteries Revised Edition*, page 58]], "
+        "and [[sources/Ars Magica 5e - Magic - The Cradle & the Crescent|*The Cradle and the Crescent*, from page 162]]."
+    )
+
+
+def test_rewrite_local_links_bare_and_encoded_md_paths():
+    text = (
+        "Read [Covenants](Ars%20Magica%205e%20-%20Covenants.md#page-11), "
+        "[Local](./Dr.%20Book.md), and [Prefixed](sources/Already.md#sec)."
+    )
+    result = rewrite_local_links(text)
+    assert result == (
+        "Read [[sources/Ars Magica 5e - Covenants#page-11|Covenants]], "
+        "[[sources/Dr. Book|Local]], and [[sources/Already#sec|Prefixed]]."
+    )
+
+
+def test_rewrite_local_links_preserves_external_images_wikilinks_and_non_md():
+    text = (
+        "Visit [Atlas](https://atlas-games.com) or [mail](mailto:info@example.com), "
+        "view ![Diagram](diagram.png), open [Sheet](sheet.pdf), "
+        "or check [[Brawl]] and [[Creo-Ignem-Guidelines#Level 5|Base 5]]."
+    )
+    assert rewrite_local_links(text, source_stem="Core Rules") == text
+
+
+def test_rewrite_local_links_source_stem_md_suffix_and_custom_folder():
+    assert SOURCES_FOLDER == "sources"
+    text = "See [page 10](#page-10) and [sources/Core Rules#page-10](#page-10)."
+    result = rewrite_local_links(text, source_stem="Core Rules.md", sources_folder="sources/")
+    assert result == (
+        "See [[sources/Core Rules#page-10|page 10]] and [[sources/Core Rules#page-10]]."
+    )
+
 

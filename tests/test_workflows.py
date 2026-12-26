@@ -42,6 +42,13 @@ def test_release_workflow_steps_configuration():
     # Execution of extract-all
     assert "obsidian-ars-magica extract-all --output output" in content
 
+    # Full reference books bundled into sources/ (top-level .md files only)
+    assert "mkdir -p output/sources" in content
+    assert "cp Ars-Magica-Open-License/reviewed/*.md output/sources/" in content
+    assert content.index("cp Ars-Magica-Open-License/reviewed/*.md output/sources/") < content.index(
+        'zip -r "../${ARCHIVE_VERSIONED}" .'
+    )
+
     # Licensing inclusion
     assert "output/LICENSE.md" in content
 

@@ -47,7 +47,13 @@ from obsidian_ars_magica.equipment import (
     parse_equipment,
     parse_stat_int,
 )
-from obsidian_ars_magica.formatters import dump_frontmatter, sanitize_filename, yaml_quote
+from obsidian_ars_magica.formatters import (
+    SOURCES_FOLDER,
+    dump_frontmatter,
+    rewrite_local_links,
+    sanitize_filename,
+    yaml_quote,
+)
 from obsidian_ars_magica.guidelines import (
     export_guidelines,
     extract_guidelines,
@@ -95,6 +101,7 @@ __version__ = "0.1.0"
 
 __all__ = [
     "FORMS",
+    "SOURCES_FOLDER",
     "TECHNIQUES",
     "TECH_ABBREV",
     "AbilityEntry",
@@ -165,6 +172,7 @@ __all__ = [
     "parse_spells",
     "parse_stat_int",
     "parse_virtues_and_flaws",
+    "rewrite_local_links",
     "sanitize_filename",
     "spell_level_to_magnitude",
     "split_specialties",
