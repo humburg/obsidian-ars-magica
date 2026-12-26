@@ -36,7 +36,7 @@ views:
       - target
       - ritual
     sort:
-      - column: level
+      - property: level
         direction: ASC
 ```"""
 
@@ -82,7 +82,7 @@ views:
       - target
       - ritual
     sort:
-      - column: formula.name
+      - property: formula.name
         direction: ASC
   - type: table
     name: "By Arts"
@@ -97,7 +97,7 @@ views:
       - target
       - ritual
     sort:
-      - column: level
+      - property: level
         direction: ASC
   - type: table
     name: "Ritual Spells"
@@ -113,7 +113,7 @@ views:
       - duration
       - target
     sort:
-      - column: formula.name
+      - property: formula.name
         direction: ASC
 """
 
@@ -143,7 +143,7 @@ views:
       - type
       - properties
     sort:
-      - column: formula.name
+      - property: formula.name
         direction: ASC
   - type: table
     name: "By Cost"
@@ -155,7 +155,7 @@ views:
       - type
       - properties
     sort:
-      - column: formula.name
+      - property: formula.name
         direction: ASC
 """
 
@@ -195,7 +195,7 @@ views:
       - untrained
       - specialties
     sort:
-      - column: formula.name
+      - property: formula.name
         direction: ASC
   - type: table
     name: "By Type"
@@ -207,7 +207,7 @@ views:
       - untrained
       - specialties
     sort:
-      - column: formula.name
+      - property: formula.name
         direction: ASC
 """
 
@@ -243,7 +243,7 @@ views:
       - full_load
       - cost
     sort:
-      - column: partial_prot
+      - property: partial_prot
         direction: ASC
   - type: table
     name: "By Cost"
@@ -257,7 +257,7 @@ views:
       - full_prot
       - full_load
     sort:
-      - column: partial_prot
+      - property: partial_prot
         direction: ASC
 """
 
@@ -302,7 +302,7 @@ views:
       - load
       - cost
     sort:
-      - column: formula.name
+      - property: formula.name
         direction: ASC
   - type: table
     name: "By Ability"
@@ -319,7 +319,7 @@ views:
       - load
       - cost
     sort:
-      - column: formula.name
+      - property: formula.name
         direction: ASC
   - type: table
     name: "By Cost"
@@ -336,7 +336,7 @@ views:
       - strength
       - load
     sort:
-      - column: formula.name
+      - property: formula.name
         direction: ASC
 """
 
@@ -387,7 +387,7 @@ views:
       - cost
       - two_handed
     sort:
-      - column: formula.name
+      - property: formula.name
         direction: ASC
   - type: table
     name: "By Ability"
@@ -406,7 +406,7 @@ views:
       - cost
       - two_handed
     sort:
-      - column: formula.name
+      - property: formula.name
         direction: ASC
 """
 
@@ -442,7 +442,7 @@ views:
       - dfn
       - dam
     sort:
-      - column: formula.name
+      - property: formula.name
         direction: ASC
 """
 
@@ -484,7 +484,7 @@ views:
       - creature_group
       - equipment
     sort:
-      - column: formula.name
+      - property: formula.name
         direction: ASC
   - type: table
     name: "By Realm"
@@ -500,7 +500,7 @@ views:
       - creature_group
       - equipment
     sort:
-      - column: formula.name
+      - property: formula.name
         direction: ASC
   - type: table
     name: "By Might"
@@ -516,7 +516,7 @@ views:
       - soak
       - creature_group
     sort:
-      - column: might
+      - property: might
         direction: DESC
   - type: table
     name: "By Form"
@@ -531,7 +531,7 @@ views:
       - soak
       - creature_group
     sort:
-      - column: might
+      - property: might
         direction: DESC
 """
 
