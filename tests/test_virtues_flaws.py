@@ -11,6 +11,7 @@ from obsidian_ars_magica.virtues_flaws import (
     extract_virtues_and_flaws,
     format_entry_markdown,
     parse_qualifiers,
+    parse_selection_rules,
     parse_virtues_and_flaws,
 )
 
@@ -145,6 +146,11 @@ def test_format_entry_markdown():
         cost="Minor",
         types=["General"],
         properties=["Tainted"],
+        selection="Multiple",
+        selection_note="different mentors",
+        exclusivity_group="Magical Focus",
+        incompatible_with=["Large", "Minor Magical Focus"],
+        incompatibility_note="Example caveat",
         body="You were taught by demons.\n\nBe careful.",
     )
     md = format_entry_markdown(entry)
@@ -155,10 +161,240 @@ def test_format_entry_markdown():
     assert 'cost: "Minor"' in md
     assert 'type:\n  - "General"' in md
     assert 'properties:\n  - "Tainted"' in md
+    assert 'selection: "Multiple"' in md
+    assert 'selection_note: "different mentors"' in md
+    assert 'exclusivity_group: "Magical Focus"' in md
+    assert 'incompatible_with:\n  - "[[Large]]"\n  - "[[Minor-Magical-Focus|Minor Magical Focus]]"' in md
+    assert 'incompatibility_note: "Example caveat"' in md
     assert 'aliases:\n  - "Mentored by Demons"' in md
-    assert "tags:\n  - \"virtue\"\n  - \"general\"\n  - \"minor\"\n  - \"tainted\"" in md
+    assert 'tags:\n  - "virtue"\n  - "general"\n  - "minor"\n  - "tainted"' in md
     assert "\n# Mentored by Demons\n\n" in md
     assert md.endswith("You were taught by demons.\n\nBe careful.\n")
+
+
+def test_parse_selection_rules_once_and_false_positive_guards():
+    assert parse_selection_rules("You gain a +3 bonus to rolls.") == ("Once", None)
+    assert parse_selection_rules(
+        "You may not take this Virtue more than once; take Gentle Gift instead."
+    ) == ("Once", None)
+    assert parse_selection_rules(
+        "This Flaw may only be taken once, because taking it more than once makes it less serious."
+    ) == ("Once", None)
+    assert parse_selection_rules(
+        "You may only take this Flaw once, though it can affect multiple Arts."
+    ) == ("Once", None)
+    # Using a spell/power multiple times is not taking the Virtue multiple times
+    assert parse_selection_rules(
+        "You can spend Fatigue to boost a spell. You can do this multiple times for the same spell."
+    ) == ("Once", None)
+
+
+def test_parse_selection_rules_twice():
+    assert parse_selection_rules(
+        "You may take this Virtue twice, and eliminate the penalty altogether."
+    ) == ("Twice", None)
+    assert parse_selection_rules(
+        "You may take this Flaw twice, leaving you with only one point to spend."
+    ) == ("Twice", None)
+    assert parse_selection_rules(
+        "You may take this Virtue twice, for two different Arts."
+    ) == ("Twice", "different Arts")
+
+
+def test_parse_selection_rules_multiple():
+    assert parse_selection_rules("You may take this Virtue multiple times.") == ("Multiple", None)
+    assert parse_selection_rules(
+        "A magus may take the Virtue more than once, and withstand 1 Fatigue level each time."
+    ) == ("Multiple", None)
+    assert parse_selection_rules(
+        "A maga may have, or acquire, this Flaw more than once, losing 1 extra Fatigue level."
+    ) == ("Multiple", None)
+    assert parse_selection_rules(
+        "You may only take this Virtue once for a given Ability, "
+        "but may take it again for different Abilities."
+    ) == ("Multiple", "once per Ability")
+    assert parse_selection_rules(
+        "You may only take this Virtue once for a given Ability, "
+        "but may take it more than once for different Abilities."
+    ) == ("Multiple", "once per Ability")
+    assert parse_selection_rules(
+        "A character may take this Flaw once for any particular Ability."
+    ) == ("Multiple", "once per Ability")
+    assert parse_selection_rules(
+        "This Virtue may be taken multiple times (once for each Form)."
+    ) == ("Multiple", "once per Form")
+    assert parse_selection_rules(
+        "You may purchase this Flaw more than once for different Forms."
+    ) == ("Multiple", "different Forms")
+    assert parse_selection_rules(
+        "You may take this Virtue twice for the same Characteristic, "
+        "and for more than one Characteristic."
+    ) == ("Multiple", "up to twice per Characteristic, multiple Characteristics")
+    assert parse_selection_rules(
+        "You may take this Flaw twice for a single Characteristic, lowering it to –5, "
+        "and multiple times for different Characteristics."
+    ) == ("Multiple", "up to twice per Characteristic, multiple Characteristics")
+    assert parse_selection_rules(
+        "Unlike a Magical Focus, a maga may have more than one area of Potent Magic."
+    ) == ("Multiple", "different areas")
+    assert parse_selection_rules(
+        "This Flaw may be taken multiple times, once for each appropriate Supernatural Virtue "
+        "that the character possesses, but in each subsequent instance as a Minor Flaw "
+        "rather than a Major one."
+    ) == ("Multiple", "once per Supernatural Virtue; Minor after first")
+    assert parse_selection_rules(
+        "You may take this Virtue more than once, though it can account for no more than "
+        "half of the character\u2019s total Virtues."
+    ) == ("Multiple", "at most half of total Virtues")
+    assert parse_selection_rules(
+        "You may take this Virtue more than once, but you only gain a +3 bonus even if "
+        "more than one set of circumstances applies."
+    ) == ("Multiple", "bonuses do not stack")
+    assert parse_selection_rules(
+        "This Flaw may be taken once for each power the character possesses."
+    ) == ("Multiple", "once per Power")
+
+
+def test_parse_virtues_and_flaws_selection_delegation_and_exclusivities():
+    sample = """# Chapter 4: Virtues and Flaws
+
+## List of Virtues
+[Major Magical Focus](#major-magical-focus)
+
+## Virtues
+
+#### Major Magical Focus
+*Major, Hermetic*<br>
+A character can have only one Magical Focus, either major or minor, regardless of the source of the focus.
+
+#### Minor Magical Focus
+*Minor, Hermetic*<br>
+A magus may only have one Magical Focus, whether major or minor, regardless of the source of the focus.
+
+#### Mythic Blood
+*Major, Hermetic*<br>
+This Virtue includes a Minor Magical Focus in an area related to your legendary ancestor.
+
+#### Greater Immunity
+*Major, Supernatural*<br>
+You may take this Virtue more than once, with a different immunity each time.
+
+#### Lesser Immunity
+*Minor, Supernatural*<br>
+You are immune to a rare hazard. See Greater Immunity, [page 83](#greater-immunity).
+
+#### Faerie Blood
+*Minor, Supernatural*<br>
+Somewhere in your ancestry there is a faerie.
+
+#### Strong Faerie Blood
+*Major, Supernatural*<br>
+You may not have both Faerie Blood and Strong Faerie Blood.
+
+#### Gentle Gift
+*Major, Hermetic*<br>
+Your Gift is subtle and quiet.
+
+#### Wealthy
+*Major, General*<br>
+As all Hermetic magi are supported by their covenant, no magi may take this Virtue.
+
+#### Hermetic Magus
+*Free, Social Status*<br>
+All magi must take this as their Social Status.
+
+#### Puissant Ability
+*Minor, General*<br>
+You may only take this Virtue once for a given Ability, but may take it more than once for different Abilities.
+
+#### Student of (Realm)
+*Minor, General*<br>
+You may take this Virtue multiple times, for a different realm each time. You may not take Student of (Realm) and Puissant Ability for the same Lore.
+
+#### Demonic Blood
+*Major, Supernatural, Tainted*<br>
+You cannot take the Infernal Blessings Virtue; the Demonic Powers Virtue replaces that Virtue for the demon-blooded.
+
+#### Demonic Powers
+*Minor, Supernatural*<br>
+You may also take this Virtue more than once, though it can account for no more than half of the character's total Virtues.
+
+## List of Flaws
+[Blatant Gift](#blatant-gift)
+
+## Flaws
+
+#### Blatant Gift
+*Major, Hermetic*<br>
+People immediately realize something is strange about you.
+
+#### Unbearable to (Beings)
+*Minor, Hermetic or General*<br>
+Only characters with The Gift or Magical Air may take this Flaw, and it cannot be combined with the Blatant Gift.
+
+#### Magical Air
+*Major, General*<br>
+You may not take this Flaw if you actually do have The Gift; see The Blatant Gift instead.
+
+#### Poor
+*Major, General*<br>
+In particular, this Flaw is not available to magi.
+
+# Chapter 5: Abilities
+"""
+    virtues, flaws = parse_virtues_and_flaws(sample)
+    by_name = {e.name: e for e in virtues + flaws}
+
+    # Delegation: Lesser Immunity inherits from Greater Immunity
+    assert by_name["Greater Immunity"].selection == "Multiple"
+    assert by_name["Greater Immunity"].selection_note == "different immunities"
+    assert by_name["Lesser Immunity"].selection == "Multiple"
+    assert by_name["Lesser Immunity"].selection_note == "different immunities"
+
+    # Magical Focus group (including Mythic Blood)
+    for focus_name in ("Major Magical Focus", "Minor Magical Focus", "Mythic Blood"):
+        assert by_name[focus_name].exclusivity_group == "Magical Focus"
+    assert by_name["Major Magical Focus"].incompatible_with == [
+        "Minor Magical Focus",
+        "Mythic Blood",
+    ]
+    assert by_name["Minor Magical Focus"].incompatible_with == [
+        "Major Magical Focus",
+        "Mythic Blood",
+    ]
+    assert by_name["Mythic Blood"].incompatible_with == [
+        "Major Magical Focus",
+        "Minor Magical Focus",
+    ]
+
+    # One-sided exclusion propagated symmetrically (Strong Faerie Blood -> Faerie Blood)
+    assert by_name["Faerie Blood"].exclusivity_group == "Faerie Blood"
+    assert by_name["Strong Faerie Blood"].exclusivity_group == "Faerie Blood"
+    assert by_name["Faerie Blood"].incompatible_with == ["Strong Faerie Blood"]
+    assert by_name["Strong Faerie Blood"].incompatible_with == ["Faerie Blood"]
+
+    # Implicit thematic exclusivity groups
+    assert by_name["Gentle Gift"].exclusivity_group == "Gift Nature"
+    assert by_name["Blatant Gift"].exclusivity_group == "Gift Nature"
+    assert "Blatant Gift" in by_name["Gentle Gift"].incompatible_with
+    assert "Gentle Gift" in by_name["Blatant Gift"].incompatible_with
+
+    assert by_name["Wealthy"].exclusivity_group == "Wealth"
+    assert by_name["Poor"].exclusivity_group == "Wealth"
+    assert by_name["Wealthy"].incompatible_with == ["Hermetic Magus", "Poor"]
+    assert by_name["Poor"].incompatible_with == ["Hermetic Magus", "Wealthy"]
+    assert by_name["Hermetic Magus"].incompatible_with == ["Poor", "Wealthy"]
+
+    # Conditional caveat propagated to both sides
+    assert by_name["Student of (Realm)"].incompatible_with == ["Puissant Ability"]
+    assert by_name["Puissant Ability"].incompatible_with == ["Student of (Realm)"]
+    assert "same Lore" in (by_name["Student of (Realm)"].incompatibility_note or "")
+    assert "same Lore" in (by_name["Puissant Ability"].incompatibility_note or "")
+
+    # False-positive guards: semicolon replacement & prerequisite clause
+    assert "Demonic Powers" not in by_name["Demonic Blood"].incompatible_with
+    assert by_name["Unbearable to (Beings)"].incompatible_with == ["Blatant Gift"]
+    assert "Unbearable to (Beings)" not in by_name["Magical Air"].incompatible_with
 
 
 def test_extract_virtues_and_flaws_synthetic(tmp_path: Path):
@@ -246,6 +482,73 @@ def test_extract_virtues_and_flaws_core_rules():
     f_filenames = [f.filename for f in flaws]
     assert len(f_filenames) == len(set(f_filenames))
 
+    # Verify selection values and strict symmetry of incompatible_with across all 626 entries
+    all_entries = virtues + flaws
+    by_name = {e.name: e for e in all_entries}
+    for e in all_entries:
+        assert e.selection in {"Once", "Twice", "Multiple"}
+        for target in e.incompatible_with:
+            assert target in by_name, f"Unknown incompatible target {target} on {e.name}"
+            assert target != e.name, f"Self-incompatibility on {e.name}"
+            assert e.name in by_name[target].incompatible_with, (
+                f"Asymmetric incompatibility: {e.name} -> {target}"
+            )
+
+    # Spot-check selection multiplicity rules
+    assert by_name["Affinity with Art"].selection == "Twice"
+    assert by_name["Affinity with Art"].selection_note == "different Arts"
+    assert by_name["Quiet Magic"].selection == "Twice"
+    assert by_name["Weak Characteristics"].selection == "Twice"
+    assert by_name["Puissant Ability"].selection == "Multiple"
+    assert by_name["Puissant Ability"].selection_note == "once per Ability"
+    assert by_name["Great (Characteristic)"].selection == "Multiple"
+    assert by_name["Poor (Characteristic)"].selection == "Multiple"
+    assert by_name["Lesser Immunity"].selection == "Multiple"
+    assert by_name["Lesser Immunity"].selection_note == "different immunities"
+    assert by_name["Necessary (Realm) Aura for (Ability)"].selection == "Multiple"
+    assert by_name["Inoffensive to (Beings)"].selection == "Once"
+    assert by_name["Boosted Magic"].selection == "Once"
+
+    # Spot-check exclusivity groups and incompatibilities
+    for focus_name in ("Major Magical Focus", "Minor Magical Focus", "Mythic Blood"):
+        assert by_name[focus_name].exclusivity_group == "Magical Focus"
+    assert by_name["Major Magical Focus"].incompatible_with == [
+        "Minor Magical Focus",
+        "Mythic Blood",
+    ]
+
+    for size_name in ("Blood Of The Nephilim", "Giant Blood", "Large", "Small Frame", "Dwarf"):
+        assert by_name[size_name].exclusivity_group == "Size"
+    assert set(by_name["Large"].incompatible_with) == {
+        "Blood Of The Nephilim",
+        "Dwarf",
+        "Giant Blood",
+        "Small Frame",
+    }
+
+    assert by_name["Faerie Blood"].exclusivity_group == "Faerie Blood"
+    assert by_name["Strong Faerie Blood"].exclusivity_group == "Faerie Blood"
+    assert "Strong Faerie Blood" in by_name["Faerie Blood"].incompatible_with
+
+    assert by_name["Gentle Gift"].exclusivity_group == "Gift Nature"
+    assert by_name["Blatant Gift"].exclusivity_group == "Gift Nature"
+    assert by_name["Gentle Gift"].incompatible_with == ["Blatant Gift"]
+
+    assert by_name["Wealthy"].exclusivity_group == "Wealth"
+    assert by_name["Poor"].exclusivity_group == "Wealth"
+    assert "Poor" in by_name["Wealthy"].incompatible_with
+    assert "Covenfolk" in by_name["Wealthy"].incompatible_with
+    assert "Hermetic Magus" in by_name["Wealthy"].incompatible_with
+
+    assert by_name["Night Terrors"].exclusivity_group == "Sleep"
+    assert by_name["Sleep Disorder"].incompatible_with == ["Night Terrors"]
+
+    assert by_name["Withstand Casting"].exclusivity_group == "Casting Fatigue"
+    assert by_name["Vulnerable Casting"].incompatible_with == ["Withstand Casting"]
+
+    assert by_name["Unbearable to (Beings)"].incompatible_with == ["Blatant Gift"]
+    assert "Demonic Powers" not in by_name["Demonic Blood"].incompatible_with
+
 
 @pytest.mark.skipif(not CORE_RULES_PATH.exists(), reason="Core rules file not found")
 def test_export_virtues_and_flaws(tmp_path: Path):
@@ -264,6 +567,10 @@ def test_export_virtues_and_flaws(tmp_path: Path):
     assert sample_virtue.exists()
     content = sample_virtue.read_text(encoding="utf-8")
     assert 'name: "Major Magical Focus"' in content
+    assert 'selection: "Once"' in content
+    assert 'exclusivity_group: "Magical Focus"' in content
+    assert '  - "[[Minor-Magical-Focus|Minor Magical Focus]]"' in content
+    assert '  - "[[Mythic-Blood|Mythic Blood]]"' in content
     assert "# Major Magical Focus" in content
     assert "> #### Sample Major Magical Foci" in content
 

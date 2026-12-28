@@ -31,6 +31,16 @@ TECHNIQUES: list[str] = list(TECH_ABBREV.keys())
 FORMS: list[str] = list(FORM_ABBREV.keys())
 
 
+def _format_note_link(name: str) -> str:
+    """Format an Obsidian wikilink pointing to a canonical note by name."""
+    if not name:
+        return ""
+    stem = sanitize_filename(name).removesuffix(".md")
+    if stem == name:
+        return f"[[{stem}]]"
+    return f"[[{stem}|{name}]]"
+
+
 @dataclass
 class BaseNoteEntry:
     """Base dataclass representing an atomic Obsidian note."""
@@ -64,6 +74,16 @@ class VirtueFlawEntry(BaseNoteEntry):
     types: list[str] = field(default_factory=list)  # e.g., ["Hermetic"]
     properties: list[str] = field(default_factory=list)  # e.g., ["Tainted"]
     raw_qualifiers: str = ""
+    selection: str = "Once"  # "Once", "Twice", or "Multiple"
+    selection_note: str | None = None
+    exclusivity_group: str | None = None
+    incompatible_with: list[str] = field(default_factory=list)
+    incompatibility_note: str | None = None
+
+    @property
+    def incompatible_links(self) -> list[str]:
+        """Obsidian wikilinks for each mutually exclusive or incompatible entry."""
+        return [_format_note_link(name) for name in self.incompatible_with]
 
     @property
     def tags(self) -> list[str]:
@@ -288,12 +308,7 @@ class GuidelineSection:
 
 def _format_ability_link(ability: str) -> str:
     """Format an Obsidian wikilink pointing to a canonical Ability note."""
-    if not ability:
-        return ""
-    stem = sanitize_filename(ability).removesuffix(".md")
-    if stem == ability:
-        return f"[[{stem}]]"
-    return f"[[{stem}|{ability}]]"
+    return _format_note_link(ability)
 
 
 @dataclass

@@ -94,6 +94,7 @@ from obsidian_ars_magica.virtues_flaws import (
     format_entry_markdown,
     format_frontmatter,
     parse_qualifiers,
+    parse_selection_rules,
     parse_virtues_and_flaws,
 )
 
@@ -169,6 +170,7 @@ __all__ = [
     "parse_qualifiers",
     "parse_rdt_line",
     "parse_requisites_line",
+    "parse_selection_rules",
     "parse_spells",
     "parse_stat_int",
     "parse_virtues_and_flaws",
