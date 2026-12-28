@@ -134,6 +134,16 @@ properties:
     displayName: Type
   properties:
     displayName: Properties
+  selection:
+    displayName: Selection
+  selection_note:
+    displayName: Selection Note
+  exclusivity_group:
+    displayName: Exclusivity Group
+  incompatible_with:
+    displayName: Incompatible With
+  incompatibility_note:
+    displayName: Incompatibility Note
 views:
   - type: table
     name: "{plural_name}"
@@ -141,6 +151,9 @@ views:
       - formula.name
       - cost
       - type
+      - selection
+      - exclusivity_group
+      - incompatible_with
       - properties
     sort:
       - property: formula.name
@@ -153,6 +166,24 @@ views:
     order:
       - formula.name
       - type
+      - selection
+      - exclusivity_group
+      - incompatible_with
+      - properties
+    sort:
+      - property: formula.name
+        direction: ASC
+  - type: table
+    name: "Repeatable"
+    filters:
+      and:
+        - 'selection != "Once"'
+    order:
+      - formula.name
+      - cost
+      - type
+      - selection
+      - selection_note
       - properties
     sort:
       - property: formula.name
