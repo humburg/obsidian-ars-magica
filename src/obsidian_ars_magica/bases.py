@@ -144,6 +144,12 @@ properties:
     displayName: Incompatible With
   incompatibility_note:
     displayName: Incompatibility Note
+  unlocks_ability_types:
+    displayName: Unlocks Ability Types
+  unlocks_abilities:
+    displayName: Unlocks Abilities
+  unlocks_ability_types_note:
+    displayName: Ability Access Note
 views:
   - type: table
     name: "{plural_name}"
@@ -154,6 +160,7 @@ views:
       - selection
       - exclusivity_group
       - incompatible_with
+      - unlocks_ability_types
       - properties
     sort:
       - property: formula.name
@@ -169,6 +176,7 @@ views:
       - selection
       - exclusivity_group
       - incompatible_with
+      - unlocks_ability_types
       - properties
     sort:
       - property: formula.name
@@ -184,6 +192,22 @@ views:
       - type
       - selection
       - selection_note
+      - properties
+    sort:
+      - property: formula.name
+        direction: ASC
+  - type: table
+    name: "Ability Access"
+    filters:
+      and:
+        - '!unlocks_ability_types.isEmpty()'
+    order:
+      - formula.name
+      - cost
+      - type
+      - unlocks_ability_types
+      - unlocks_abilities
+      - unlocks_ability_types_note
       - properties
     sort:
       - property: formula.name

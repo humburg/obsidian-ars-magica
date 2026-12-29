@@ -81,16 +81,24 @@ def test_generate_virtues_base():
     assert "exclusivity_group:\n    displayName: Exclusivity Group" in content
     assert "incompatible_with:\n    displayName: Incompatible With" in content
     assert "incompatibility_note:\n    displayName: Incompatibility Note" in content
+    assert "unlocks_ability_types:\n    displayName: Unlocks Ability Types" in content
+    assert "unlocks_abilities:\n    displayName: Unlocks Abilities" in content
+    assert "unlocks_ability_types_note:\n    displayName: Ability Access Note" in content
     assert "- type" in content
     assert "- selection" in content
     assert "- exclusivity_group" in content
     assert "- incompatible_with" in content
-    assert "types:" not in content
+    assert "- unlocks_ability_types" in content
+    assert "- unlocks_abilities" in content
+    assert "- unlocks_ability_types_note" in content
+    assert "\n  types:" not in content
     assert "- types" not in content
     assert 'name: "All Virtues"' in content
     assert 'name: "By Cost"' in content
     assert 'name: "Repeatable"' in content
+    assert 'name: "Ability Access"' in content
     assert "'selection != \"Once\"'" in content
+    assert "'!unlocks_ability_types.isEmpty()'" in content
     assert "groupBy:\n      property: cost" in content
     assert "- formula.name" in content
     assert "property: formula.name" in content
@@ -110,16 +118,24 @@ def test_generate_flaws_base():
     assert "exclusivity_group:\n    displayName: Exclusivity Group" in content
     assert "incompatible_with:\n    displayName: Incompatible With" in content
     assert "incompatibility_note:\n    displayName: Incompatibility Note" in content
+    assert "unlocks_ability_types:\n    displayName: Unlocks Ability Types" in content
+    assert "unlocks_abilities:\n    displayName: Unlocks Abilities" in content
+    assert "unlocks_ability_types_note:\n    displayName: Ability Access Note" in content
     assert "- type" in content
     assert "- selection" in content
     assert "- exclusivity_group" in content
     assert "- incompatible_with" in content
-    assert "types:" not in content
+    assert "- unlocks_ability_types" in content
+    assert "- unlocks_abilities" in content
+    assert "- unlocks_ability_types_note" in content
+    assert "\n  types:" not in content
     assert "- types" not in content
     assert 'name: "All Flaws"' in content
     assert 'name: "By Cost"' in content
     assert 'name: "Repeatable"' in content
+    assert 'name: "Ability Access"' in content
     assert "'selection != \"Once\"'" in content
+    assert "'!unlocks_ability_types.isEmpty()'" in content
     assert "groupBy:\n      property: cost" in content
     assert "- formula.name" in content
     assert "property: formula.name" in content
