@@ -5,11 +5,14 @@ from pathlib import Path
 
 import pytest
 
+from obsidian_ars_magica.abilities import extract_abilities
 from obsidian_ars_magica.models import VirtueFlawEntry
 from obsidian_ars_magica.virtues_flaws import (
+    KNOWN_ABILITY_TYPES,
     export_virtues_and_flaws,
     extract_virtues_and_flaws,
     format_entry_markdown,
+    parse_ability_type_unlocks,
     parse_qualifiers,
     parse_selection_rules,
     parse_virtues_and_flaws,
@@ -151,6 +154,9 @@ def test_format_entry_markdown():
         exclusivity_group="Magical Focus",
         incompatible_with=["Large", "Minor Magical Focus"],
         incompatibility_note="Example caveat",
+        unlocks_ability_types=["Academic", "Supernatural"],
+        unlocks_abilities=["Second Sight"],
+        unlocks_ability_types_note="Choose one",
         body="You were taught by demons.\n\nBe careful.",
     )
     md = format_entry_markdown(entry)
@@ -166,6 +172,9 @@ def test_format_entry_markdown():
     assert 'exclusivity_group: "Magical Focus"' in md
     assert 'incompatible_with:\n  - "[[Large]]"\n  - "[[Minor-Magical-Focus|Minor Magical Focus]]"' in md
     assert 'incompatibility_note: "Example caveat"' in md
+    assert 'unlocks_ability_types:\n  - "Academic"\n  - "Supernatural"' in md
+    assert 'unlocks_abilities:\n  - "[[abilities/Second-Sight|Second Sight]]"' in md
+    assert 'unlocks_ability_types_note: "Choose one"' in md
     assert 'aliases:\n  - "Mentored by Demons"' in md
     assert 'tags:\n  - "virtue"\n  - "general"\n  - "minor"\n  - "tainted"' in md
     assert "\n# Mentored by Demons\n\n" in md
@@ -253,6 +262,263 @@ def test_parse_selection_rules_multiple():
     assert parse_selection_rules(
         "This Flaw may be taken once for each power the character possesses."
     ) == ("Multiple", "once per Power")
+
+
+def test_parse_ability_type_unlocks_direct_and_choice():
+    assert parse_ability_type_unlocks(
+        "You may purchase Academic Abilities during character generation."
+    ) == (["Academic"], [], None)
+    assert parse_ability_type_unlocks(
+        "You may take Martial Abilities at character generation."
+    ) == (["Martial"], [], None)
+    assert parse_ability_type_unlocks(
+        "You may not take the Wealthy Virtue, but you may take Martial Abilities at character creation."
+    ) == (["Martial"], [], None)
+    assert parse_ability_type_unlocks(
+        "At character creation, he is allowed to learn Martial Abilities."
+    ) == (["Martial"], [], None)
+    assert parse_ability_type_unlocks(
+        "You can spend experience points on Arcane Abilities at character creation."
+    ) == (["Arcane"], [], None)
+    assert parse_ability_type_unlocks(
+        "You may take Academic skills during character creation."
+    ) == (["Academic"], [], None)
+    assert parse_ability_type_unlocks(
+        "He may learn any Academic Ability, and may teach it to his students."
+    ) == (["Academic"], [], None)
+    assert parse_ability_type_unlocks(
+        "Academic Abilities may be bought for the character, during character generation."
+    ) == (["Academic"], [], None)
+    assert parse_ability_type_unlocks(
+        "The character receives an additional 300 experience points, "
+        "which must be spent on Latin and Academic Abilities."
+    ) == (["Academic"], [], None)
+    assert parse_ability_type_unlocks(
+        "You may take Academic and Martial Abilities during character generation."
+    ) == (["Academic", "Martial"], [], None)
+    assert parse_ability_type_unlocks(
+        "You may learn Academic, Arcane, and Martial Abilities during character creation."
+    ) == (["Academic", "Arcane", "Martial"], [], None)
+
+    # Choice-of-type unlocks
+    assert parse_ability_type_unlocks(
+        "You may take one group of restricted Abilities during character generation, "
+        "either Martial, Academic, or Arcane Abilities."
+    ) == (["Academic", "Arcane", "Martial"], [], "Choose one")
+    assert parse_ability_type_unlocks(
+        "You may take one restricted group of Abilities during character creation, "
+        "such as Academic or Martial Abilities."
+    ) == (["Academic", "Martial"], [], "Choose one")
+    assert parse_ability_type_unlocks(
+        "You may take either Arcane or Academic Abilities, but not both, at character creation."
+    ) == (["Academic", "Arcane"], [], "Choose one")
+
+
+def test_parse_ability_type_unlocks_supernatural_abilities():
+    assert parse_ability_type_unlocks(
+        "Choosing this Virtue confers the Ability Second Sight 1 (page 170).",
+        entry_types=["Supernatural"],
+    ) == (["Supernatural"], ["Second Sight"], None)
+    assert parse_ability_type_unlocks(
+        "Choosing this Virtue confers the Ability Enchanting (Ability) 1 (page 164).",
+        entry_types=["Supernatural"],
+    ) == (["Supernatural"], ["Enchanting (Ability)"], None)
+    assert parse_ability_type_unlocks(
+        "This Virtue bestows the Ability Font of Knowledge 1.",
+        entry_types=["Supernatural"],
+    ) == (["Supernatural"], ["Font of Knowledge"], None)
+    assert parse_ability_type_unlocks(
+        "This Virtue gives the character the Supernatural Ability of Corpse Magic, at a score of 1.",
+        entry_types=["Supernatural"],
+    ) == (["Supernatural"], ["Corpse Magic"], None)
+    assert parse_ability_type_unlocks(
+        "Selecting this Virtue gives the character the Crafter's Healing Ability at a score of 1.",
+        entry_types=["Supernatural"],
+    ) == (["Supernatural"], ["Crafter's Healing"], None)
+    assert parse_ability_type_unlocks(
+        "This gives her the Supernatural Ability Hex at 1.",
+        entry_types=["Supernatural"],
+    ) == (["Supernatural"], ["Hex"], None)
+    assert parse_ability_type_unlocks(
+        "She gains the Supernatural Ability Induction (page 166) with a score of 1.",
+        entry_types=["Supernatural"],
+    ) == (["Supernatural"], ["Induction"], None)
+    assert parse_ability_type_unlocks(
+        "This Virtue grants a score of 1 in the Supernatural Ability Summon Animals.",
+        entry_types=["Supernatural"],
+    ) == (["Supernatural"], ["Summon Animals"], None)
+    # Hypothetical Supernatural Flaw conferring a Supernatural Ability
+    assert parse_ability_type_unlocks(
+        "This Flaw gives the character the Supernatural Ability Hex at 1.",
+        entry_types=["Supernatural"],
+    ) == (["Supernatural"], ["Hex"], None)
+    # Magical Blood conditional grant
+    assert parse_ability_type_unlocks(
+        "*Magic Spirit:* The character gains an appropriate Supernatural Ability "
+        "(one associated with a Minor Virtue), such as Magic Sensitivity, Premonitions, "
+        "Second Sight, or Wilderness Sense, with an initial score of 1.",
+        entry_types=["Supernatural"],
+    ) == (
+        ["Supernatural"],
+        [],
+        "Magic Spirit bloodline only; one Minor Supernatural Ability",
+    )
+
+
+def test_parse_ability_type_unlocks_false_positive_guards():
+    # Bonus-XP-only exceptions
+    assert parse_ability_type_unlocks(
+        "You have an additional 50 experience points, which may be spent on General, "
+        "Academic, or Martial Abilities. You may not, however, buy Academic or Martial "
+        "Abilities with your normal pool of experience points unless you have another "
+        "Virtue or Flaw permitting that."
+    ) == ([], [], None)
+    assert parse_ability_type_unlocks(
+        "Giving him 50 additional experience points that may be spent on any Martial "
+        "Abilities as well as Athletics, Guile, or Stealth."
+    ) == ([], [], None)
+
+    # Specific non-Supernatural ability / Lore enumerations
+    assert parse_ability_type_unlocks(
+        "They may purchase the Academic Abilities: Latin and Artes Liberales at character generation."
+    ) == ([], [], None)
+    assert parse_ability_type_unlocks(
+        "You may purchase the Ability Infernal Lore, even if you are normally not permitted "
+        "to buy Arcane Abilities."
+    ) == ([], [], None)
+    assert parse_ability_type_unlocks(
+        "You may take that Lore at character generation even if you cannot learn other Arcane Abilities."
+    ) == ([], [], None)
+
+    # Prerequisites, prohibitions, and unrelated mentions
+    assert parse_ability_type_unlocks(
+        "To take this Virtue, you must be able to take Academic Abilities."
+    ) == ([], [], None)
+    assert parse_ability_type_unlocks(
+        "For example, he must have a Virtue permitting him to take Arcane Abilities."
+    ) == ([], [], None)
+    assert parse_ability_type_unlocks(
+        "Unless the character has a Virtue that permits it, no other experience points "
+        "may be spent on Academic Abilities."
+    ) == ([], [], None)
+    assert parse_ability_type_unlocks(
+        "You are unable to learn Martial Abilities or any other skills involving physical exertion."
+    ) == ([], [], None)
+    assert parse_ability_type_unlocks(
+        "This may be Martial Abilities, or a more limited set of the others."
+    ) == ([], [], None)
+    assert parse_ability_type_unlocks(
+        "While Brawl and Martial Abilities may be used in Performance Magic, the magus needs "
+        "to perform semi-ritualistic movements."
+    ) == ([], [], None)
+    assert parse_ability_type_unlocks(
+        "The rabbi must take the Educated (Hebrew) Virtue to provide the required Academic Abilities."
+    ) == ([], [], None)
+
+    # Hermetic Outer Mysteries (Arcane, not Supernatural)
+    assert parse_ability_type_unlocks(
+        "You start with the Ability Heartbeast 1.",
+        entry_types=["Hermetic"],
+    ) == ([], [], None)
+    assert parse_ability_type_unlocks(
+        "You have the Ability Faerie Magic 1.",
+        entry_types=["Hermetic"],
+    ) == ([], [], None)
+    assert parse_ability_type_unlocks(
+        "You have a score of 1 in Enigmatic Wisdom.",
+        entry_types=["Hermetic"],
+    ) == ([], [], None)
+    assert parse_ability_type_unlocks(
+        "All your spells start with a score of 1 in the corresponding Spell Mastery Ability.",
+        entry_types=["Hermetic"],
+    ) == ([], [], None)
+
+
+def test_parse_virtues_and_flaws_ability_unlock_delegations():
+    sample = """# Chapter 4: Virtues and Flaws
+
+## List of Virtues
+[Knight](#knight)
+
+## Virtues
+
+#### Knight
+*Minor, Social Status*<br>
+You may take Martial Abilities during character generation.
+
+#### Emir
+*Minor, Social Status*<br>
+This is the same as the Knight Virtue, though with a different upbringing.
+
+#### Brother Knight
+*Minor, Social Status*<br>
+You may take Academic and Martial Abilities during character generation.
+
+#### Templar Commander
+*Major, Social Status*<br>
+This Virtue includes the effects of the Brother-Knight Virtue, and likewise can only be taken by male characters.
+
+#### Doctor in (Faculty)
+*Major, Social Status*<br>
+The character receives an additional 300 experience points, which must be spent on Latin and Academic Abilities.
+
+#### Magister in Medicina
+*Major, Social Status*<br>
+This Virtue offers the same benefits as Doctor in (Faculty).
+
+#### Second Sight
+*Minor, Supernatural*<br>
+Choosing this Virtue confers the Ability Second Sight 1 (page 170).
+
+#### Strong Faerie Blood
+*Major, Supernatural*<br>
+This gives you the Virtue Second Sight (see page 106) at no cost.
+
+#### Spirit Votary
+*Free, Mythic Companion*<br>
+This Virtue grants the Second Sight Virtue for free, and allows two points of Virtues per Flaw.
+
+#### Dowsing
+*Minor, Supernatural*<br>
+Choosing this Virtue confers the Ability Dowsing 1 (page 164).
+
+#### Faerie Doctor
+*Free, Mythic Companion*<br>
+You get the Dowsing Virtue for free.
+
+## List of Flaws
+[University Dean](#university-dean)
+
+## Flaws
+
+#### University Dean
+*Major, Story*<br>
+The character must have the Virtue Doctor in (Faculty), and be at least 40 years old.
+
+# Chapter 5: Abilities
+"""
+    virtues, flaws = parse_virtues_and_flaws(sample)
+    by_name = {e.name: e for e in virtues + flaws}
+
+    assert by_name["Emir"].unlocks_ability_types == ["Martial"]
+    assert by_name["Templar Commander"].unlocks_ability_types == ["Academic", "Martial"]
+    assert by_name["Magister in Medicina"].unlocks_ability_types == ["Academic"]
+
+    assert by_name["Strong Faerie Blood"].unlocks_ability_types == ["Supernatural"]
+    assert by_name["Strong Faerie Blood"].unlocks_abilities == ["Second Sight"]
+    assert by_name["Strong Faerie Blood"].unlocked_ability_links == [
+        "[[abilities/Second-Sight|Second Sight]]"
+    ]
+
+    assert by_name["Spirit Votary"].unlocks_ability_types == ["Supernatural"]
+    assert by_name["Spirit Votary"].unlocks_abilities == ["Second Sight"]
+
+    assert by_name["Faerie Doctor"].unlocks_ability_types == ["Supernatural"]
+    assert by_name["Faerie Doctor"].unlocks_abilities == ["Dowsing"]
+
+    # Prerequisite must NOT inherit unlocks
+    assert by_name["University Dean"].unlocks_ability_types == []
+    assert by_name["University Dean"].unlocks_abilities == []
 
 
 def test_parse_virtues_and_flaws_selection_delegation_and_exclusivities():
@@ -549,6 +815,99 @@ def test_extract_virtues_and_flaws_core_rules():
     assert by_name["Unbearable to (Beings)"].incompatible_with == ["Blatant Gift"]
     assert "Demonic Powers" not in by_name["Demonic Blood"].incompatible_with
 
+    # Verify ability-type unlock invariants across all 626 entries
+    supernatural_ability_names = {
+        a.name for a in extract_abilities(CORE_RULES_PATH) if a.ability_type == "Supernatural"
+    }
+    for e in all_entries:
+        assert set(e.unlocks_ability_types).issubset(KNOWN_ABILITY_TYPES), (
+            f"Unexpected ability type on {e.name}: {e.unlocks_ability_types}"
+        )
+        assert e.unlocks_ability_types == sorted(
+            e.unlocks_ability_types,
+            key=lambda t: KNOWN_ABILITY_TYPES.index(t),
+        ), f"Non-canonical ability type ordering on {e.name}: {e.unlocks_ability_types}"
+        for ab in e.unlocks_abilities:
+            assert ab in supernatural_ability_names, (
+                f"Unlocked ability {ab!r} on {e.name} is not a Chapter 5 Supernatural Ability"
+            )
+            assert "Supernatural" in e.unlocks_ability_types
+
+    # Spot-check Academic, Arcane, Martial, multi-type, choice, and delegated unlocks
+    assert by_name["Educated"].unlocks_ability_types == ["Academic"]
+    assert by_name["Town Magistrate"].unlocks_ability_types == ["Academic"]
+    assert by_name["Troubadour/Trobairitz"].unlocks_ability_types == ["Academic"]
+    assert by_name["Doctor in (Faculty)"].unlocks_ability_types == ["Academic"]
+    assert by_name["Magister in Medicina"].unlocks_ability_types == ["Academic"]
+    assert by_name["Failed Monk"].unlocks_ability_types == ["Academic"]
+
+    assert by_name["Arcane Lore"].unlocks_ability_types == ["Arcane"]
+    assert by_name["Master Bard"].unlocks_ability_types == ["Arcane"]
+
+    assert by_name["Warrior"].unlocks_ability_types == ["Martial"]
+    assert by_name["Knight"].unlocks_ability_types == ["Martial"]
+    assert by_name["Emir"].unlocks_ability_types == ["Martial"]
+    assert by_name["Outlaw"].unlocks_ability_types == ["Martial"]
+    assert by_name["Outlaw Leader"].unlocks_ability_types == ["Martial"]
+    assert by_name["Branded Criminal"].unlocks_ability_types == ["Martial"]
+
+    assert by_name["Brother Knight"].unlocks_ability_types == ["Academic", "Martial"]
+    assert by_name["Templar Commander"].unlocks_ability_types == ["Academic", "Martial"]
+    assert by_name["Redcap"].unlocks_ability_types == ["Academic", "Arcane", "Martial"]
+    assert by_name["Failed Apprentice"].unlocks_ability_types == ["Academic", "Arcane", "Martial"]
+
+    assert by_name["Custos"].unlocks_ability_types == ["Academic", "Arcane", "Martial"]
+    assert by_name["Custos"].unlocks_ability_types_note == "Choose one"
+    assert by_name["Templar Specialist"].unlocks_ability_types == ["Academic", "Martial"]
+    assert by_name["Templar Specialist"].unlocks_ability_types_note == "Choose one"
+    assert by_name["Wise One"].unlocks_ability_types == ["Academic", "Arcane"]
+    assert by_name["Wise One"].unlocks_ability_types_note == "Choose one"
+
+    # Every Chapter 5 Supernatural Ability is unlocked by its matching Supernatural Virtue
+    for sup_ab in supernatural_ability_names:
+        assert by_name[sup_ab].unlocks_ability_types == ["Supernatural"]
+        assert by_name[sup_ab].unlocks_abilities == [sup_ab]
+        assert by_name[sup_ab].unlocks_ability_types_note is None
+
+    # Indirect & conditional Supernatural Ability unlocks
+    assert by_name["Strong Faerie Blood"].unlocks_ability_types == ["Supernatural"]
+    assert by_name["Strong Faerie Blood"].unlocks_abilities == ["Second Sight"]
+    assert by_name["Spirit Votary"].unlocks_ability_types == ["Supernatural"]
+    assert by_name["Spirit Votary"].unlocks_abilities == ["Second Sight"]
+    assert by_name["Faerie Doctor"].unlocks_ability_types == ["Supernatural"]
+    assert by_name["Faerie Doctor"].unlocks_abilities == ["Dowsing"]
+    assert by_name["Magical Blood"].unlocks_ability_types == ["Supernatural"]
+    assert by_name["Magical Blood"].unlocks_abilities == []
+    assert by_name["Magical Blood"].unlocks_ability_types_note == (
+        "Magic Spirit bloodline only; one Minor Supernatural Ability"
+    )
+
+    # Excluded / partial / prerequisite entries must remain empty
+    for excluded_name in (
+        "Privileged Upbringing",
+        "Trained Assassin",
+        "University Grammar Teacher",
+        "Jurist",
+        "Baccalaureus",
+        "Faerie Friend",
+        "Diabolic Past",
+        "Student of (Realm)",
+        "Hermetic Magus",
+        "The Gift",
+        "Heartbeast",
+        "Faerie Magic",
+        "The Enigma",
+        "Flawless Magic",
+        "University Dean",
+        "Ability Block",
+        "Enfeebled",
+        "Physician of Salerno",
+    ):
+        assert by_name[excluded_name].unlocks_ability_types == [], (
+            f"Expected no ability-type unlocks on {excluded_name}"
+        )
+        assert by_name[excluded_name].unlocks_abilities == []
+
 
 @pytest.mark.skipif(not CORE_RULES_PATH.exists(), reason="Core rules file not found")
 def test_export_virtues_and_flaws(tmp_path: Path):
@@ -573,6 +932,18 @@ def test_export_virtues_and_flaws(tmp_path: Path):
     assert '  - "[[Mythic-Blood|Mythic Blood]]"' in content
     assert "# Major Magical Focus" in content
     assert "> #### Sample Major Magical Foci" in content
+
+    educated_content = (virtues_dir / "Educated.md").read_text(encoding="utf-8")
+    assert 'unlocks_ability_types:\n  - "Academic"' in educated_content
+    assert "unlocks_abilities: []" in educated_content
+
+    second_sight_content = (virtues_dir / "Second-Sight.md").read_text(encoding="utf-8")
+    assert 'unlocks_ability_types:\n  - "Supernatural"' in second_sight_content
+    assert 'unlocks_abilities:\n  - "[[abilities/Second-Sight|Second Sight]]"' in second_sight_content
+
+    outlaw_leader_content = (flaws_dir / "Outlaw-Leader.md").read_text(encoding="utf-8")
+    assert 'unlocks_ability_types:\n  - "Martial"' in outlaw_leader_content
+    assert "unlocks_abilities: []" in outlaw_leader_content
 
     # Verify standalone base files
     assert (tmp_path / "virtues.base").exists()

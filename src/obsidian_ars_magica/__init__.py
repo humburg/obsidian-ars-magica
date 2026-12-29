@@ -89,10 +89,12 @@ from obsidian_ars_magica.spells import (
     spell_level_to_magnitude,
 )
 from obsidian_ars_magica.virtues_flaws import (
+    KNOWN_ABILITY_TYPES,
     export_virtues_and_flaws,
     extract_virtues_and_flaws,
     format_entry_markdown,
     format_frontmatter,
+    parse_ability_type_unlocks,
     parse_qualifiers,
     parse_selection_rules,
     parse_virtues_and_flaws,
@@ -102,6 +104,7 @@ __version__ = "0.1.0"
 
 __all__ = [
     "FORMS",
+    "KNOWN_ABILITY_TYPES",
     "SOURCES_FOLDER",
     "TECHNIQUES",
     "TECH_ABBREV",
@@ -164,6 +167,7 @@ __all__ = [
     "normalize_equipment_name",
     "normalize_weapon_ability",
     "parse_abilities",
+    "parse_ability_type_unlocks",
     "parse_bestiary",
     "parse_equipment",
     "parse_guidelines",

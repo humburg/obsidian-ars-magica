@@ -28,6 +28,17 @@ KNOWN_TYPES = [
     "special",
 ]
 
+KNOWN_ABILITY_TYPES: tuple[str, ...] = (
+    "Academic",
+    "Arcane",
+    "Martial",
+    "Supernatural",
+)
+
+_ABILITY_TYPE_ORDER: dict[str, int] = {
+    ability_type: idx for idx, ability_type in enumerate(KNOWN_ABILITY_TYPES)
+}
+
 # Implicit thematic mutual-exclusion groups not explicitly cross-referenced in both bodies.
 # Applied whenever all members of a pair exist in the parsed corpus.
 IMPLICIT_EXCLUSIVITY_GROUPS: dict[str, tuple[str, ...]] = {
@@ -227,6 +238,116 @@ _CASTING_FATIGUE_GROUP_RE = re.compile(
     re.IGNORECASE,
 )
 
+# --- Ability-type & Supernatural Ability unlock patterns ---
+
+_ABILITY_TYPE_TOKEN_RE = re.compile(r"\b(Academic|Arcane|Martial)\b", re.IGNORECASE)
+
+_ABILITY_CHOICE_PATTERNS: tuple[re.Pattern[str], ...] = (
+    # e.g. "You may take one group of restricted Abilities ..., either Martial, Academic, or Arcane Abilities."
+    # e.g. "You may take one restricted group of Abilities ..., such as Academic or Martial Abilities."
+    re.compile(
+        r"\b(?:may|can)\s+(?:also\s+)?(?:take|purchase|buy|learn|select|acquire)\s+"
+        r"one\s+(?:group\s+of\s+restricted|restricted\s+group\s+of)\s+abilities\b",
+        re.IGNORECASE,
+    ),
+    # e.g. "You may take either Arcane or Academic Abilities, but not both, at character creation."
+    re.compile(
+        r"\b(?:may|can)\s+(?:also\s+)?(?:take|purchase|buy|learn|select|acquire)\s+"
+        r"either\s+(?:(?:academic|arcane|martial)(?:,\s*(?:or\s+)?|\s+or\s+))+"
+        r"(?:academic|arcane|martial)\s+(?:abilities|skills)\b",
+        re.IGNORECASE,
+    ),
+)
+
+_RESTRICTED_TYPE_LIST_EXPR = (
+    r"(?:(?:academic|arcane|martial)(?:,\s*(?:and\s+)?|\s+and\s+))*(?:academic|arcane|martial)"
+)
+
+_DIRECT_ABILITY_TYPE_PATTERNS: tuple[re.Pattern[str], ...] = (
+    # Active permission: "may take Academic Abilities", "is allowed to learn Martial Abilities",
+    # "can spend experience points on Arcane Abilities", "may take Academic skills".
+    # Rejects definite-article enumerations such as "the Academic Abilities: Latin and Artes Liberales".
+    re.compile(
+        r"\b(?:may|can|(?:is|are)\s+allowed\s+to)\s+"
+        r"(?:also\s+)?"
+        r"(?:take|purchase|buy|learn|select|acquire|spend\s+experience\s+points\s+on)\s+"
+        r"(?:any\s+)?"
+        rf"(?P<types>{_RESTRICTED_TYPE_LIST_EXPR})\s+"
+        r"(?:abilit(?:y|ies)|skills)\b(?!\s*:)",
+        re.IGNORECASE,
+    ),
+    # Passive permission: "Academic Abilities may be bought for the character"
+    re.compile(
+        rf"\b(?P<types>{_RESTRICTED_TYPE_LIST_EXPR})\s+"
+        r"abilities\s+may\s+be\s+(?:bought|taken|purchased|learned|selected|acquired)\b",
+        re.IGNORECASE,
+    ),
+    # Mandatory university training XP: "must be spent on Latin and Academic Abilities"
+    re.compile(
+        r"\bmust\s+be\s+spent\s+on\s+"
+        r"(?:[A-Za-z][A-Za-z' -]*?\s+and\s+)?"
+        rf"(?P<types>{_RESTRICTED_TYPE_LIST_EXPR})\s+"
+        r"abilities\b",
+        re.IGNORECASE,
+    ),
+)
+
+_SUPERNATURAL_ABILITY_GRANT_PATTERNS: tuple[re.Pattern[str], ...] = (
+    # e.g. "Choosing this Virtue confers the [Supernatural] Ability Second Sight 1"
+    # e.g. "This Virtue bestows the Ability Font of Knowledge 1."
+    # e.g. "This Virtue gives the character the Supernatural Ability of Corpse Magic, at a score of 1."
+    # e.g. "This gives her the Supernatural Ability Hex at 1."
+    # e.g. "She gains the Supernatural Ability Induction (page 166) with a score of 1."
+    re.compile(
+        r"\b(?:confers|bestows|gives\s+(?:the\s+character|her|him|you)|gains)\s+"
+        r"the\s+(?P<sup_kw>Supernatural\s+)?Ability\s+(?:of\s+)?"
+        r"(?P<name>[A-Z][A-Za-z0-9'()\- ]+?)"
+        r"(?:\s*\(page\s+\d+\))?"
+        r"(?:,?\s+(?:at(?:\s+a\s+score\s+of)?|with\s+a\s+score\s+of))?\s+1\b",
+    ),
+    # e.g. "Selecting this Virtue gives the character the Crafter's Healing Ability at a score of 1."
+    re.compile(
+        r"\b(?:gives|grants|confers\s+on)\s+(?:the\s+character|her|him|you)\s+"
+        r"the\s+(?P<name>[A-Z][A-Za-z0-9'()\- ]+?)\s+(?P<sup_kw>Supernatural\s+)?Ability\s+"
+        r"(?:at(?:\s+a\s+score\s+of)?|with\s+a\s+score\s+of)\s+1\b",
+    ),
+    # e.g. "This Virtue grants a score of 1 in the Supernatural Ability Summon Animals."
+    re.compile(
+        r"\bgrants\s+a\s+score\s+of\s+1\s+in\s+the\s+(?P<sup_kw>Supernatural\s+)Ability\s+"
+        r"(?P<name>[A-Z][A-Za-z0-9'()\- ]+?)(?:\s*\(page\s+\d+\))?(?:[.,;]|$)",
+    ),
+)
+
+_MAGICAL_BLOOD_SUPERNATURAL_RE = re.compile(
+    r"\bgains\s+an\s+appropriate\s+Supernatural\s+Ability\s*"
+    r"\(one\s+associated\s+with\s+a\s+Minor\s+Virtue\)",
+    re.IGNORECASE,
+)
+
+_ABILITY_DELEGATION_PATTERNS: tuple[re.Pattern[str], ...] = (
+    # Same-as / benefits / effects delegation:
+    # e.g. "This is the same as the Knight Virtue"
+    # e.g. "This Virtue offers the same benefits as Doctor in (Faculty)."
+    # e.g. "This Virtue includes the effects of the Brother-Knight Virtue"
+    re.compile(
+        r"\b(?:is\s+the\s+same\s+as|offers\s+the\s+same\s+benefits\s+as|"
+        r"includes\s+the\s+effects\s+of)\s+(?:the\s+)?"
+        r"(?P<target>[A-Z][A-Za-z0-9'()/\- ]+?)"
+        r"(?:\s+(?:Minor|Major)\s+)?(?:\s+(?:Virtue|Flaw))?(?=[,.;]|$)",
+    ),
+    # Free Virtue/Flaw grant:
+    # e.g. "This gives you the Virtue Second Sight (see page 106) at no cost"
+    # e.g. "This Virtue grants the Second Sight Virtue for free"
+    # e.g. "You get the Dowsing Virtue for free."
+    re.compile(
+        r"\b(?:gives\s+(?:you|the\s+character|her|him)|grants|gets?)\s+the\s+"
+        r"(?:(?:Virtue|Flaw)\s+(?P<target_after>[A-Z][A-Za-z0-9'()/\- ]+?)"
+        r"(?:\s*\([^)]*\))?\s+(?:at\s+no\s+cost|for\s+free)"
+        r"|(?P<target_before>[A-Z][A-Za-z0-9'()/\- ]+?)\s+"
+        r"(?:(?:Minor|Major)\s+)?(?:Virtue|Flaw)\s+(?:for\s+free|at\s+no\s+cost|free\b))",
+    ),
+)
+
 
 def _normalize_prose(text: str) -> str:
     """Strip markup/links and normalize typography for reliable sentence parsing."""
@@ -382,6 +503,137 @@ def _append_note(existing: str | None, note: str) -> str:
     if note in existing:
         return existing
     return f"{existing}; {note}"
+
+
+def _sort_ability_types(types: set[str] | list[str]) -> list[str]:
+    """Return deduplicated Ability Types in canonical order."""
+    return sorted(set(types), key=lambda t: (_ABILITY_TYPE_ORDER.get(t, 99), t))
+
+
+def _normalize_entry_key(name: str) -> str:
+    """Normalize an entry name for tolerant delegation lookups (e.g. 'Brother-Knight')."""
+    return re.sub(r"[\s\-–—]+", " ", name.strip().lower())
+
+
+def parse_ability_type_unlocks(
+    body: str,
+    entry_types: list[str] | None = None,
+) -> tuple[list[str], list[str], str | None]:
+    """Parse Virtue or Flaw rules text to determine unlocked Ability Types and Abilities.
+
+    Args:
+        body: Raw or link-rewritten markdown body text of the Virtue or Flaw.
+        entry_types: Optional qualifier types for the entry (e.g. ``["Supernatural"]``).
+            When provided, untagged ``"Ability <Name> 1"`` grants are only treated as
+            Supernatural Abilities on Supernatural entries.
+
+    Returns:
+        Tuple of ``(unlocks_ability_types, unlocks_abilities, unlocks_ability_types_note)``.
+    """
+    sentences = _split_sentences(body)
+    types_found: set[str] = set()
+    abilities_found: set[str] = set()
+    note: str | None = None
+
+    is_supernatural_entry = entry_types is None or any(
+        "supernatural" in t.lower() for t in entry_types
+    )
+
+    for sentence in sentences:
+        # 1. Choice-of-type unlocks (e.g. Custos, Templar Specialist, Wise One)
+        choice_matched = False
+        for choice_pat in _ABILITY_CHOICE_PATTERNS:
+            m_choice = choice_pat.search(sentence)
+            if m_choice:
+                extracted = [
+                    tok.capitalize()
+                    for tok in _ABILITY_TYPE_TOKEN_RE.findall(sentence[m_choice.start() :])
+                ]
+                if extracted:
+                    types_found.update(extracted)
+                    note = _append_note(note, "Choose one")
+                    choice_matched = True
+                    break
+        if choice_matched:
+            continue
+
+        # 2. Direct full-type unlocks (Academic, Arcane, Martial)
+        for direct_pat in _DIRECT_ABILITY_TYPE_PATTERNS:
+            for match in direct_pat.finditer(sentence):
+                for tok in _ABILITY_TYPE_TOKEN_RE.findall(match.group("types")):
+                    types_found.add(tok.capitalize())
+
+        # 3. Direct specific Supernatural Ability grants (score of 1)
+        for sup_pat in _SUPERNATURAL_ABILITY_GRANT_PATTERNS:
+            for match in sup_pat.finditer(sentence):
+                has_sup_kw = bool(match.group("sup_kw"))
+                if not has_sup_kw and not is_supernatural_entry:
+                    continue
+                ability_name = match.group("name").strip().rstrip(",")
+                if ability_name:
+                    types_found.add("Supernatural")
+                    abilities_found.add(ability_name)
+
+        # 4. Conditional Supernatural Ability grant (Magical Blood: Magic Spirit bloodline)
+        if _MAGICAL_BLOOD_SUPERNATURAL_RE.search(sentence):
+            types_found.add("Supernatural")
+            note = _append_note(
+                note,
+                "Magic Spirit bloodline only; one Minor Supernatural Ability",
+            )
+
+    return _sort_ability_types(types_found), sorted(abilities_found), note
+
+
+def _resolve_ability_type_delegations(entries: list[VirtueFlawEntry]) -> None:
+    """Propagate ability-type and specific Ability unlocks across delegated/free Virtues."""
+    by_key: dict[str, VirtueFlawEntry] = {
+        _normalize_entry_key(entry.name): entry for entry in entries
+    }
+
+    # Iterate until convergence in case of multi-hop delegations
+    changed = True
+    while changed:
+        changed = False
+        for entry in entries:
+            sentences = _split_sentences(entry.body)
+            for sentence in sentences:
+                for pat in _ABILITY_DELEGATION_PATTERNS:
+                    for match in pat.finditer(sentence):
+                        raw_target = (
+                            match.groupdict().get("target")
+                            or match.groupdict().get("target_after")
+                            or match.groupdict().get("target_before")
+                        )
+                        if not raw_target:
+                            continue
+                        target = by_key.get(_normalize_entry_key(raw_target))
+                        if target is None or target.name == entry.name:
+                            continue
+                        if not target.unlocks_ability_types and not target.unlocks_abilities:
+                            continue
+
+                        merged_types = _sort_ability_types(
+                            set(entry.unlocks_ability_types) | set(target.unlocks_ability_types)
+                        )
+                        merged_abilities = sorted(
+                            set(entry.unlocks_abilities) | set(target.unlocks_abilities)
+                        )
+                        merged_note = entry.unlocks_ability_types_note
+                        if target.unlocks_ability_types_note:
+                            merged_note = _append_note(
+                                merged_note, target.unlocks_ability_types_note
+                            )
+
+                        if (
+                            merged_types != entry.unlocks_ability_types
+                            or merged_abilities != entry.unlocks_abilities
+                            or merged_note != entry.unlocks_ability_types_note
+                        ):
+                            entry.unlocks_ability_types = merged_types
+                            entry.unlocks_abilities = merged_abilities
+                            entry.unlocks_ability_types_note = merged_note
+                            changed = True
 
 
 def _resolve_exclusivities(entries: list[VirtueFlawEntry]) -> None:
@@ -606,6 +858,9 @@ def format_frontmatter(entry: VirtueFlawEntry) -> str:
         "exclusivity_group": entry.exclusivity_group,
         "incompatible_with": entry.incompatible_links,
         "incompatibility_note": entry.incompatibility_note,
+        "unlocks_ability_types": entry.unlocks_ability_types,
+        "unlocks_abilities": entry.unlocked_ability_links,
+        "unlocks_ability_types_note": entry.unlocks_ability_types_note,
         "aliases": entry.aliases,
         "tags": entry.tags,
     })
@@ -663,6 +918,11 @@ def _parse_section_entries(
                 source_stem=source_stem,
             )
             selection, selection_note = parse_selection_rules(body_text)
+            (
+                unlocks_ability_types,
+                unlocks_abilities,
+                unlocks_ability_types_note,
+            ) = parse_ability_type_unlocks(body_text, entry_types=parsed["types"])
 
             entry = VirtueFlawEntry(
                 name=entry_name,
@@ -673,6 +933,9 @@ def _parse_section_entries(
                 raw_qualifiers=parsed["raw"],
                 selection=selection,
                 selection_note=selection_note,
+                unlocks_ability_types=unlocks_ability_types,
+                unlocks_abilities=unlocks_abilities,
+                unlocks_ability_types_note=unlocks_ability_types_note,
                 body=body_text,
                 source_line=source_line,
             )
@@ -733,6 +996,7 @@ def parse_virtues_and_flaws(
 
     all_entries = virtues + flaws
     _resolve_selection_delegations(all_entries)
+    _resolve_ability_type_delegations(all_entries)
     _resolve_exclusivities(all_entries)
 
     return virtues, flaws
@@ -788,12 +1052,14 @@ def export_virtues_and_flaws(
 
 __all__ = [
     "IMPLICIT_EXCLUSIVITY_GROUPS",
+    "KNOWN_ABILITY_TYPES",
     "KNOWN_COSTS",
     "KNOWN_TYPES",
     "export_virtues_and_flaws",
     "extract_virtues_and_flaws",
     "format_entry_markdown",
     "format_frontmatter",
+    "parse_ability_type_unlocks",
     "parse_qualifiers",
     "parse_selection_rules",
     "parse_virtues_and_flaws",

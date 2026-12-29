@@ -31,11 +31,14 @@ TECHNIQUES: list[str] = list(TECH_ABBREV.keys())
 FORMS: list[str] = list(FORM_ABBREV.keys())
 
 
-def _format_note_link(name: str) -> str:
+def _format_note_link(name: str, folder: str | None = None) -> str:
     """Format an Obsidian wikilink pointing to a canonical note by name."""
     if not name:
         return ""
     stem = sanitize_filename(name).removesuffix(".md")
+    if folder:
+        target = f"{folder.strip('/')}/{stem}"
+        return f"[[{target}|{name}]]"
     if stem == name:
         return f"[[{stem}]]"
     return f"[[{stem}|{name}]]"
@@ -79,11 +82,19 @@ class VirtueFlawEntry(BaseNoteEntry):
     exclusivity_group: str | None = None
     incompatible_with: list[str] = field(default_factory=list)
     incompatibility_note: str | None = None
+    unlocks_ability_types: list[str] = field(default_factory=list)
+    unlocks_abilities: list[str] = field(default_factory=list)
+    unlocks_ability_types_note: str | None = None
 
     @property
     def incompatible_links(self) -> list[str]:
         """Obsidian wikilinks for each mutually exclusive or incompatible entry."""
         return [_format_note_link(name) for name in self.incompatible_with]
+
+    @property
+    def unlocked_ability_links(self) -> list[str]:
+        """Folder-qualified Obsidian wikilinks for specific unlocked Abilities."""
+        return [_format_note_link(name, folder="abilities") for name in self.unlocks_abilities]
 
     @property
     def tags(self) -> list[str]:
