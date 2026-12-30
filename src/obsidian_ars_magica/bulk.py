@@ -66,9 +66,12 @@ def export_all(
     if progress_callback:
         progress_callback("bestiary", be_counts)
 
+    sidebars = vf_counts.get("sidebars", 0) + ab_counts.get("sidebars", 0)
+
     total = (
         vf_counts["virtues"]
         + vf_counts["flaws"]
+        + sidebars
         + ab_counts["abilities"]
         + sp_counts["spells"]
         + gl_counts["guidelines"]
@@ -84,6 +87,7 @@ def export_all(
     return {
         "virtues": vf_counts["virtues"],
         "flaws": vf_counts["flaws"],
+        "sidebars": sidebars,
         "abilities": ab_counts["abilities"],
         "spells": sp_counts["spells"],
         "guidelines": gl_counts["guidelines"],

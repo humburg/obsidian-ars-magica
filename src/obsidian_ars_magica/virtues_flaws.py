@@ -7,7 +7,23 @@ from typing import Any
 
 from obsidian_ars_magica.bases import generate_flaws_base, generate_virtues_base
 from obsidian_ars_magica.formatters import dump_frontmatter, rewrite_local_links, yaml_quote
-from obsidian_ars_magica.models import VirtueFlawEntry
+from obsidian_ars_magica.models import SidebarEntry, VirtueFlawEntry
+from obsidian_ars_magica.sidebars import (
+    GENERIC_SIDEBAR_TITLES,
+    RawSidebar,
+    contains_phrase,
+    format_related_sidebars_footer,
+    format_sidebar_frontmatter,
+    format_sidebar_markdown,
+    heading_matches_entry,
+    is_section_end_marker,
+    make_unique_sidebar_name,
+    normalize_plain_text,
+    significant_tokens,
+    singularize_word,
+    split_entry_and_sidebars,
+    unwrap_sidebar_markdown,
+)
 
 KNOWN_COSTS = [
     "minor or major",
@@ -46,9 +62,7 @@ IMPLICIT_EXCLUSIVITY_GROUPS: dict[str, tuple[str, ...]] = {
     "Gift Nature": ("Gentle Gift", "Blatant Gift"),
 }
 
-_HTML_COMMENT_OR_ANCHOR_RE = re.compile(r"<!--.*?-->|<a\b[^>]*>.*?</a>", re.DOTALL)
-_WIKILINK_RE = re.compile(r"\[\[[^\]|]+\|([^\]]+)\]\]|\[\[([^\]]+)\]\]")
-_MD_LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]+\)")
+_SIDEBAR_WINDOW = 3
 
 # --- Selection multiplicity patterns ---
 
@@ -351,13 +365,7 @@ _ABILITY_DELEGATION_PATTERNS: tuple[re.Pattern[str], ...] = (
 
 def _normalize_prose(text: str) -> str:
     """Strip markup/links and normalize typography for reliable sentence parsing."""
-    cleaned = _HTML_COMMENT_OR_ANCHOR_RE.sub(" ", text)
-    cleaned = _WIKILINK_RE.sub(lambda m: m.group(1) or m.group(2) or "", cleaned)
-    cleaned = _MD_LINK_RE.sub(r"\1", cleaned)
-    cleaned = cleaned.replace("\u2019", "'").replace("\u2018", "'")
-    cleaned = cleaned.replace("\u201c", '"').replace("\u201d", '"')
-    cleaned = cleaned.replace("\u2014", "—").replace("\u2013", "–")
-    return cleaned
+    return normalize_plain_text(text)
 
 
 def _split_sentences(text: str) -> list[str]:
@@ -861,6 +869,7 @@ def format_frontmatter(entry: VirtueFlawEntry) -> str:
         "unlocks_ability_types": entry.unlocks_ability_types,
         "unlocks_abilities": entry.unlocked_ability_links,
         "unlocks_ability_types_note": entry.unlocks_ability_types_note,
+        "sidebars": entry.sidebar_links,
         "aliases": entry.aliases,
         "tags": entry.tags,
     })
@@ -870,7 +879,204 @@ def format_entry_markdown(entry: VirtueFlawEntry) -> str:
     """Format full markdown document with frontmatter, H1 heading, and body."""
     frontmatter = format_frontmatter(entry)
     body_text = entry.body.strip()
+    footer = format_related_sidebars_footer(entry.sidebar_links)
+    if footer:
+        return f"{frontmatter}\n\n# {entry.name}\n\n{body_text}\n\n{footer}\n"
     return f"{frontmatter}\n\n# {entry.name}\n\n{body_text}\n"
+
+
+def _find_related_entries_for_sidebar(
+    sb: RawSidebar,
+    section_entries: list[VirtueFlawEntry],
+    all_entries: list[VirtueFlawEntry],
+) -> list[VirtueFlawEntry]:
+    """Find all Virtues and Flaws relevant to a multi-entry sidebar."""
+    related: list[VirtueFlawEntry] = []
+
+    # Pattern 1: "<Topic> Characters" sidebars (e.g. "Animal Characters")
+    char_match = re.match(r"^(.+?)\s+characters?$", sb.title.strip(), re.IGNORECASE)
+    if char_match:
+        topic = singularize_word(char_match.group(1).strip().lower())
+        char_phrase_re = re.compile(
+            rf"\b{re.escape(topic)}s?\s+characters?\b",
+            re.IGNORECASE,
+        )
+        for entry in all_entries:
+            prop_tokens: set[str] = set()
+            for prop in entry.properties:
+                prop_tokens.update(significant_tokens(prop))
+            if topic in prop_tokens or char_phrase_re.search(entry.body):
+                related.append(entry)
+        return sorted(related, key=lambda e: e.name)
+
+    # Pattern 2: Topic sidebars introducing a family of entries (e.g. "The Knights Templar")
+    title_tokens = significant_tokens(sb.title)
+    next_idx = sb.after_entry_index + 1
+    shared_next_tokens: set[str] = set()
+    if 0 <= next_idx < len(section_entries):
+        shared_next_tokens = title_tokens & significant_tokens(section_entries[next_idx].name)
+
+    if shared_next_tokens:
+        for entry in all_entries:
+            if shared_next_tokens <= significant_tokens(entry.name):
+                related.append(entry)
+    else:
+        clean_title = re.sub(r"^the\s+", "", sb.title.strip(), flags=re.IGNORECASE)
+        for entry in all_entries:
+            if contains_phrase(entry.name, clean_title) or contains_phrase(
+                entry.body, clean_title
+            ):
+                related.append(entry)
+
+    return sorted(related, key=lambda e: e.name)
+
+
+def _resolve_section_sidebars(
+    section_entries: list[VirtueFlawEntry],
+    raw_sidebars: list[RawSidebar],
+    all_entries: list[VirtueFlawEntry],
+    used_filenames: set[str],
+    source_stem: str | None = None,
+) -> list[SidebarEntry]:
+    """Convert all extracted sidebars to standalone SidebarEntry notes and link them."""
+    if not raw_sidebars:
+        return []
+
+    n = len(section_entries)
+    # sidebar_index -> (owner_entry_index, optional_disambiguation_label)
+    assigned: dict[int, tuple[int, str | None]] = {}
+
+    def _nearby_indices(center: int) -> list[int]:
+        lo = max(0, center - _SIDEBAR_WINDOW)
+        hi = min(n - 1, center + _SIDEBAR_WINDOW)
+        return list(range(lo, hi + 1))
+
+    # Pass 1: Explicit entry-name match in sidebar headings within local window
+    for sb_idx, sb in enumerate(raw_sidebars):
+        if sb.title.lower() in GENERIC_SIDEBAR_TITLES:
+            continue
+        candidates: list[tuple[int, int, int]] = []  # (specificity_neg, distance, entry_idx)
+        for entry_idx in _nearby_indices(sb.after_entry_index):
+            entry_name = section_entries[entry_idx].name
+            if any(heading_matches_entry(h, entry_name) for h in sb.headings):
+                distance = abs(entry_idx - sb.after_entry_index)
+                candidates.append((-len(entry_name), distance, entry_idx))
+        if candidates:
+            candidates.sort()
+            assigned[sb_idx] = (candidates[0][2], None)
+
+    # Collect distinctive sidebar subheading aliases for Pass 1 owners (e.g. "Sorcerous Music")
+    owner_aliases: dict[int, list[str]] = {}
+    for sb_idx, (owner_idx, _) in assigned.items():
+        for heading in raw_sidebars[sb_idx].headings:
+            clean_alias = re.sub(r"\s*\([^)]*\)\s*", " ", heading).strip()
+            if (
+                clean_alias
+                and len(clean_alias) >= 4
+                and clean_alias.lower() not in GENERIC_SIDEBAR_TITLES
+            ):
+                owner_aliases.setdefault(owner_idx, []).append(clean_alias)
+
+    # Pass 2: Generic-titled sidebars (e.g. "Example") matched by entry name or owned subheading
+    for sb_idx, sb in enumerate(raw_sidebars):
+        if sb_idx in assigned or sb.title.lower() not in GENERIC_SIDEBAR_TITLES:
+            continue
+        plain_sb = _normalize_prose(sb.raw_text)
+        # (priority, -len, distance, entry_idx, matched_label)
+        generic_candidates: list[tuple[int, int, int, int, str]] = []
+        for entry_idx in _nearby_indices(sb.after_entry_index):
+            entry_name = section_entries[entry_idx].name
+            distance = abs(entry_idx - sb.after_entry_index)
+            if contains_phrase(plain_sb, entry_name):
+                generic_candidates.append((0, -len(entry_name), distance, entry_idx, entry_name))
+                continue
+            for alias in owner_aliases.get(entry_idx, []):
+                if contains_phrase(plain_sb, alias):
+                    generic_candidates.append((1, -len(alias), distance, entry_idx, alias))
+                    break
+        if generic_candidates:
+            generic_candidates.sort()
+            _, _, _, owner_idx, matched_label = generic_candidates[0]
+            assigned[sb_idx] = (owner_idx, matched_label)
+        elif not sb.preceded_by_page_break and 0 <= sb.after_entry_index < n:
+            owner_idx = sb.after_entry_index
+            assigned[sb_idx] = (owner_idx, section_entries[owner_idx].name)
+
+    # Pass 3: Topical overlap with the immediately preceding entry
+    for sb_idx, sb in enumerate(raw_sidebars):
+        if sb_idx in assigned:
+            continue
+        prev_idx = sb.after_entry_index
+        if not (0 <= prev_idx < n):
+            continue
+        title_tokens = significant_tokens(sb.title)
+        if not title_tokens:
+            continue
+        prev_entry = section_entries[prev_idx]
+        prev_tokens = significant_tokens(f"{prev_entry.name} {prev_entry.body}")
+        next_idx = prev_idx + 1
+        next_name_tokens = (
+            significant_tokens(section_entries[next_idx].name) if next_idx < n else set()
+        )
+        if (title_tokens & prev_tokens) and not (title_tokens & next_name_tokens):
+            assigned[sb_idx] = (prev_idx, None)
+
+    # Build standalone SidebarEntry notes for every sidebar (single-entry & multi-entry)
+    standalone_sidebars: list[SidebarEntry] = []
+    # Track per-owner sidebars so links on entries follow a clean reading order
+    owner_sidebar_order: dict[int, list[tuple[tuple[int, int, int], str]]] = {}
+
+    for sb_idx, sb in enumerate(raw_sidebars):
+        unwrapped = unwrap_sidebar_markdown(sb.raw_text, sb.title)
+        rewritten_body = rewrite_local_links(unwrapped, source_stem=source_stem)
+
+        if sb_idx in assigned:
+            owner_idx, matched_label = assigned[sb_idx]
+            owner = section_entries[owner_idx]
+            if sb.title.lower() in GENERIC_SIDEBAR_TITLES:
+                qualifier = matched_label or owner.name
+                base_name = f"{qualifier} {sb.title}"
+            else:
+                base_name = sb.title
+            sidebar_name = make_unique_sidebar_name(base_name, used_filenames)
+            folder = "virtues" if owner.category == "Virtue" else "flaws"
+            related_refs = [(owner.name, folder)]
+
+            sort_key = (
+                0 if sb.after_entry_index == owner_idx else 1,
+                0 if sb.title.lower() not in GENERIC_SIDEBAR_TITLES else 1,
+                sb.source_line,
+            )
+            owner_sidebar_order.setdefault(owner_idx, []).append((sort_key, sidebar_name))
+        else:
+            sidebar_name = make_unique_sidebar_name(sb.title, used_filenames)
+            related_entries = _find_related_entries_for_sidebar(sb, section_entries, all_entries)
+            related_refs = []
+            for rel in related_entries:
+                folder = "virtues" if rel.category == "Virtue" else "flaws"
+                related_refs.append((rel.name, folder))
+                if sidebar_name not in rel.related_sidebars:
+                    rel.related_sidebars.append(sidebar_name)
+
+        standalone_sidebars.append(
+            SidebarEntry(
+                name=sidebar_name,
+                category="Sidebar",
+                body=rewritten_body,
+                source_line=sb.source_line,
+                related_entries=related_refs,
+            )
+        )
+
+    # Attach single-entry sidebar links to owners in natural reading order
+    for owner_idx, items in owner_sidebar_order.items():
+        items.sort(key=lambda pair: pair[0])
+        owner = section_entries[owner_idx]
+        for _, sidebar_name in items:
+            if sidebar_name not in owner.related_sidebars:
+                owner.related_sidebars.append(sidebar_name)
+
+    return standalone_sidebars
 
 
 def _parse_section_entries(
@@ -879,9 +1085,10 @@ def _parse_section_entries(
     end_line_idx: int,
     category: str,
     source_stem: str | None = None,
-) -> list[VirtueFlawEntry]:
-    """Parse Level 4 entries within a given line range."""
+) -> tuple[list[VirtueFlawEntry], list[RawSidebar]]:
+    """Parse Level 4 entries and titled blockquote sidebars within a given line range."""
     entries: list[VirtueFlawEntry] = []
+    raw_sidebars: list[RawSidebar] = []
     i = start_line_idx
 
     while i < end_line_idx:
@@ -899,30 +1106,31 @@ def _parse_section_entries(
             while k < end_line_idx and not lines[k].strip():
                 k += 1
 
-            # Find end of body (next #### heading, ## section heading, or end marker)
+            # Find end of body (next #### heading, ## section heading, or section-end marker)
             next_entry = k
             while next_entry < end_line_idx:
                 next_line = lines[next_entry]
                 if next_line.startswith(("#### ", "## ")):
                     break
-                if next_line.startswith("---") and (
-                    next_entry + 1 < end_line_idx and lines[next_entry + 1].startswith(">")
-                ):
-                    # Section end marker before Chapter 5
+                if is_section_end_marker(lines, next_entry, end_line_idx):
+                    # Section end marker (--- before chapter epigraph)
                     break
                 next_entry += 1
 
             body_lines = lines[k:next_entry]
+            entry_index = len(entries)
+            prose_raw, entry_sidebars = split_entry_and_sidebars(
+                body_lines,
+                body_start_line_no=k + 1,
+                section_category=category,
+                entry_index=entry_index,
+            )
+            raw_sidebars.extend(entry_sidebars)
+
             body_text = rewrite_local_links(
-                "".join(body_lines).strip(),
+                prose_raw,
                 source_stem=source_stem,
             )
-            selection, selection_note = parse_selection_rules(body_text)
-            (
-                unlocks_ability_types,
-                unlocks_abilities,
-                unlocks_ability_types_note,
-            ) = parse_ability_type_unlocks(body_text, entry_types=parsed["types"])
 
             entry = VirtueFlawEntry(
                 name=entry_name,
@@ -931,11 +1139,6 @@ def _parse_section_entries(
                 types=parsed["types"],
                 properties=parsed["properties"],
                 raw_qualifiers=parsed["raw"],
-                selection=selection,
-                selection_note=selection_note,
-                unlocks_ability_types=unlocks_ability_types,
-                unlocks_abilities=unlocks_abilities,
-                unlocks_ability_types_note=unlocks_ability_types_note,
                 body=body_text,
                 source_line=source_line,
             )
@@ -944,18 +1147,18 @@ def _parse_section_entries(
         else:
             i += 1
 
-    return entries
+    return entries, raw_sidebars
 
 
-def parse_virtues_and_flaws(
+def parse_virtues_flaws_and_sidebars(
     text: str,
     source_label: str = "source",
     source_stem: str | None = None,
-) -> tuple[list[VirtueFlawEntry], list[VirtueFlawEntry]]:
-    """Extract all Virtues and Flaws from rules markdown text.
+) -> tuple[list[VirtueFlawEntry], list[VirtueFlawEntry], list[SidebarEntry]]:
+    """Extract all Virtues, Flaws, and standalone Sidebars from rules markdown text.
 
     Returns:
-        tuple (virtues, flaws)
+        tuple (virtues, flaws, sidebars)
     """
     lines = text.splitlines(keepends=True)
 
@@ -987,35 +1190,90 @@ def parse_virtues_and_flaws(
             f"Flaws={flaws_start}, Chapter5={chapter_5_idx}"
         )
 
-    virtues = _parse_section_entries(
+    virtues, virtue_sidebars = _parse_section_entries(
         lines, virtues_start, list_of_flaws_idx, "Virtue", source_stem=source_stem
     )
-    flaws = _parse_section_entries(
+    flaws, flaw_sidebars = _parse_section_entries(
         lines, flaws_start, chapter_5_idx, "Flaw", source_stem=source_stem
     )
 
     all_entries = virtues + flaws
+
+    # Convert all extracted sidebars to standalone notes and link from relevant entries
+    used_filenames: set[str] = set()
+    sidebars: list[SidebarEntry] = []
+    sidebars.extend(
+        _resolve_section_sidebars(
+            virtues, virtue_sidebars, all_entries, used_filenames, source_stem=source_stem
+        )
+    )
+    sidebars.extend(
+        _resolve_section_sidebars(
+            flaws, flaw_sidebars, all_entries, used_filenames, source_stem=source_stem
+        )
+    )
+
+    # Extract per-entry selection & ability-unlock metadata on final entry bodies
+    for entry in all_entries:
+        selection, selection_note = parse_selection_rules(entry.body)
+        (
+            unlocks_ability_types,
+            unlocks_abilities,
+            unlocks_ability_types_note,
+        ) = parse_ability_type_unlocks(entry.body, entry_types=entry.types)
+        entry.selection = selection
+        entry.selection_note = selection_note
+        entry.unlocks_ability_types = unlocks_ability_types
+        entry.unlocks_abilities = unlocks_abilities
+        entry.unlocks_ability_types_note = unlocks_ability_types_note
+
     _resolve_selection_delegations(all_entries)
     _resolve_ability_type_delegations(all_entries)
     _resolve_exclusivities(all_entries)
 
+    return virtues, flaws, sidebars
+
+
+def parse_virtues_and_flaws(
+    text: str,
+    source_label: str = "source",
+    source_stem: str | None = None,
+) -> tuple[list[VirtueFlawEntry], list[VirtueFlawEntry]]:
+    """Extract all Virtues and Flaws from rules markdown text.
+
+    Returns:
+        tuple (virtues, flaws)
+    """
+    virtues, flaws, _ = parse_virtues_flaws_and_sidebars(
+        text, source_label=source_label, source_stem=source_stem
+    )
     return virtues, flaws
+
+
+def extract_virtues_flaws_and_sidebars(
+    file_path: Path | str,
+) -> tuple[list[VirtueFlawEntry], list[VirtueFlawEntry], list[SidebarEntry]]:
+    """Extract all Virtues, Flaws, and standalone Sidebars from the core rules markdown file."""
+    path = Path(file_path)
+    content = path.read_text(encoding="utf-8")
+    return parse_virtues_flaws_and_sidebars(
+        content, source_label=str(file_path), source_stem=path.stem
+    )
 
 
 def extract_virtues_and_flaws(
     file_path: Path | str,
 ) -> tuple[list[VirtueFlawEntry], list[VirtueFlawEntry]]:
     """Extract all Virtues and Flaws from the core rules markdown file."""
-    path = Path(file_path)
-    content = path.read_text(encoding="utf-8")
-    return parse_virtues_and_flaws(content, source_label=str(file_path), source_stem=path.stem)
+    virtues, flaws, _ = extract_virtues_flaws_and_sidebars(file_path)
+    return virtues, flaws
 
 
 def export_virtues_and_flaws(
     source_path: Path | str,
     output_dir: Path | str,
 ) -> dict[str, int]:
-    """Parse core rules and export individual Virtue and Flaw notes."""
+    """Parse core rules and export individual Virtue, Flaw, and standalone Sidebar notes."""
     source = Path(source_path)
     target_root = Path(output_dir)
 
@@ -1025,7 +1283,7 @@ def export_virtues_and_flaws(
     virtues_dir.mkdir(parents=True, exist_ok=True)
     flaws_dir.mkdir(parents=True, exist_ok=True)
 
-    virtues, flaws = extract_virtues_and_flaws(source)
+    virtues, flaws, sidebars = extract_virtues_flaws_and_sidebars(source)
 
     for v in virtues:
         file_path = virtues_dir / v.filename
@@ -1037,6 +1295,14 @@ def export_virtues_and_flaws(
         content = format_entry_markdown(f)
         file_path.write_text(content, encoding="utf-8")
 
+    if sidebars:
+        sidebars_dir = target_root / "sidebars"
+        sidebars_dir.mkdir(parents=True, exist_ok=True)
+        for s in sidebars:
+            file_path = sidebars_dir / s.filename
+            content = format_sidebar_markdown(s)
+            file_path.write_text(content, encoding="utf-8")
+
     # Generate standalone virtues.base and flaws.base database files
     virtues_base_path = target_root / "virtues.base"
     virtues_base_path.write_text(generate_virtues_base(), encoding="utf-8")
@@ -1047,6 +1313,7 @@ def export_virtues_and_flaws(
     return {
         "virtues": len(virtues),
         "flaws": len(flaws),
+        "sidebars": len(sidebars),
     }
 
 
@@ -1057,11 +1324,15 @@ __all__ = [
     "KNOWN_TYPES",
     "export_virtues_and_flaws",
     "extract_virtues_and_flaws",
+    "extract_virtues_flaws_and_sidebars",
     "format_entry_markdown",
     "format_frontmatter",
+    "format_sidebar_frontmatter",
+    "format_sidebar_markdown",
     "parse_ability_type_unlocks",
     "parse_qualifiers",
     "parse_selection_rules",
     "parse_virtues_and_flaws",
+    "parse_virtues_flaws_and_sidebars",
     "yaml_quote",
 ]

@@ -8,9 +8,11 @@ import pytest
 from obsidian_ars_magica.abilities import (
     export_abilities,
     extract_abilities,
+    extract_abilities_and_sidebars,
     format_ability_frontmatter,
     format_ability_markdown,
     parse_abilities,
+    parse_abilities_and_sidebars,
     split_specialties,
 )
 from obsidian_ars_magica.models import AbilityEntry
@@ -212,23 +214,61 @@ def test_extract_abilities_core_rules():
     assert type_counts["Martial"] == 4
     assert type_counts["Supernatural"] == 21
 
-    # Check specific complex abilities
+    # Check specific complex abilities (sidebars extracted and linked, not inline)
     by_name = {a.name: a for a in abilities}
+
+    for ab in abilities:
+        assert "\n>" not in ab.body, f"Unexpected blockquote in {ab.name}"
+        assert not ab.body.startswith(">"), f"Unexpected blockquote in {ab.name}"
 
     hex_ability = by_name["Hex"]
     assert hex_ability.untrained is False
-    assert "#### Hex Delay Modifiers" in hex_ability.body
-    assert "#### Hex Effects" in hex_ability.body
+    assert "#### Hex Delay Modifiers" not in hex_ability.body
+    assert "#### Hex Effects" not in hex_ability.body
+    assert hex_ability.related_sidebars == ["Hex Delay Modifiers", "Hex Effects"]
     assert len(hex_ability.specialties) >= 3
 
     art_of_memory = by_name["Art of Memory"]
     assert art_of_memory.untrained is False
-    assert "#### Memorization Ease Factors" in art_of_memory.body
+    assert "#### Memorization Ease Factors" not in art_of_memory.body
+    assert art_of_memory.related_sidebars == ["Memorization Ease Factors"]
 
     corpse_magic = by_name["Corpse Magic"]
     assert corpse_magic.untrained is False
-    assert "#### Corpse Magic Ease Factor Outcome" in corpse_magic.body
+    assert "#### Corpse Magic Ease Factor Outcome" not in corpse_magic.body
+    assert corpse_magic.related_sidebars == ["Corpse Magic Ease Factor Outcome"]
     assert "kings" in corpse_magic.specialties
+
+    curse_throwing = by_name["Curse-Throwing"]
+    assert curse_throwing.related_sidebars == ["Example of Curse-Throwing"]
+
+    assert by_name["Entrancement"].related_sidebars == ["Entrancement and Induction"]
+    assert by_name["Induction"].related_sidebars == ["Entrancement and Induction"]
+
+    # Verify extracted Ability sidebars and bidirectional links
+    _, sidebars = extract_abilities_and_sidebars(CORE_RULES_PATH)
+    assert len(sidebars) == 6
+    sidebar_by_name = {s.name: s for s in sidebars}
+    assert set(sidebar_by_name.keys()) == {
+        "Memorization Ease Factors",
+        "Corpse Magic Ease Factor Outcome",
+        "Example of Curse-Throwing",
+        "Hex Delay Modifiers",
+        "Hex Effects",
+        "Entrancement and Induction",
+    }
+    assert sidebar_by_name["Entrancement and Induction"].related_entries == [
+        ("Entrancement", "abilities"),
+        ("Induction", "abilities"),
+    ]
+    assert sidebar_by_name["Hex Delay Modifiers"].related_entries == [("Hex", "abilities")]
+    assert sidebar_by_name["Hex Effects"].related_entries == [("Hex", "abilities")]
+    assert sidebar_by_name["Memorization Ease Factors"].related_entries == [
+        ("Art of Memory", "abilities")
+    ]
+
+    # Chapter-end horizontal rule / page marker trimmed from Wilderness Sense
+    assert "---" not in by_name["Wilderness Sense"].body
 
     chirurgy = by_name["Chirurgy"]
     assert chirurgy.untrained is False
@@ -244,10 +284,13 @@ def test_export_abilities(tmp_path: Path):
     counts = export_abilities(CORE_RULES_PATH, tmp_path)
 
     assert counts["abilities"] == 78
+    assert counts["sidebars"] == 6
 
     abilities_dir = tmp_path / "abilities"
+    sidebars_dir = tmp_path / "sidebars"
     files = list(abilities_dir.glob("*.md"))
     assert len(files) == 78
+    assert len(list(sidebars_dir.glob("*.md"))) == 6
 
     # Check sample file
     sample = abilities_dir / "Animal-Handling.md"
@@ -256,8 +299,23 @@ def test_export_abilities(tmp_path: Path):
     assert 'name: "Animal Handling"' in content
     assert 'type: "General"' in content
     assert "untrained: true" in content
+    assert "sidebars: []" in content
     assert "# Animal Handling" in content
     assert "*Specialties:* falconry, specific animals. (General)" in content
+
+    # Check Ability with linked sidebars and bidirectional sidebar note
+    hex_content = (abilities_dir / "Hex.md").read_text(encoding="utf-8")
+    assert '  - "[[sidebars/Hex-Delay-Modifiers|Hex Delay Modifiers]]"' in hex_content
+    assert '  - "[[sidebars/Hex-Effects|Hex Effects]]"' in hex_content
+    assert (
+        "**Related Sidebars:** [[sidebars/Hex-Delay-Modifiers|Hex Delay Modifiers]], "
+        "[[sidebars/Hex-Effects|Hex Effects]]"
+    ) in hex_content
+
+    ei_sidebar = (sidebars_dir / "Entrancement-and-Induction.md").read_text(encoding="utf-8")
+    assert 'name: "Entrancement and Induction"' in ei_sidebar
+    assert "[[abilities/Entrancement|Entrancement]]" in ei_sidebar
+    assert "[[abilities/Induction|Induction]]" in ei_sidebar
 
     # Verify standalone base file
     assert (tmp_path / "abilities.base").exists()
@@ -315,5 +373,80 @@ Middle Ages-style surgery. See [page 405](#page-405) for rules.<br>
     assert abilities[0].untrained is False
     assert abilities[0].specialties == ["cauterization", "diagnosis"]
     assert "[[sources/Core Rules#page-405|page 405]]" in abilities[0].body
+
+
+def test_parse_abilities_and_sidebars_synthetic():
+    sample = r"""# Chapter 5: Abilities
+
+## Abilities by Type
+
+#### Supernatural Abilities
+
+[Entrancement\*](#entrancement)<br>
+[Hex\*](#hex)<br>
+[Induction\*](#induction)<br>
+
+## Ability List
+
+#### Entrancement\*
+Control over another's mind.<br>
+*Specialties:* commands. (Supernatural)
+
+#### Hex\*
+First paragraph of Hex.
+
+> #### Hex Delay Modifiers
+>
+> | Delay | Modifier |
+> | ----- | -------- |
+> | day   | -6       |
+
+<!-- p. 166 --><a id="page-166"></a>
+
+Second paragraph of Hex. Specialties: duration, effect. (Supernatural)
+
+> #### Hex Effects
+>
+> | Ease Factor | Severity |
+> | ----------- | -------- |
+> | 6+          | Minor    |
+
+#### Induction\*
+Create illusions in a person's mind.<br>
+*Specialties:* illusions. (Supernatural)
+
+> #### Entrancement and Induction
+>
+> Entrancement and Induction differ in practice.
+
+---
+
+<!-- p. 173 --><a id="page-173"></a>
+
+# Chapter 6: Covenants
+"""
+    abilities, sidebars = parse_abilities_and_sidebars(sample)
+    by_name = {a.name: a for a in abilities}
+    sidebar_by_name = {s.name: s for s in sidebars}
+
+    # Mid-body sidebar extracted while preserving paragraph break between halves
+    assert "First paragraph of Hex.\n\nSecond paragraph of Hex." in by_name["Hex"].body
+    assert "<!-- p. 166 -->" not in by_name["Hex"].body
+    assert by_name["Hex"].specialties == ["duration", "effect"]
+    assert by_name["Hex"].related_sidebars == ["Hex Delay Modifiers", "Hex Effects"]
+
+    # Multi-ability sidebar links to both Entrancement and Induction
+    assert by_name["Entrancement"].related_sidebars == ["Entrancement and Induction"]
+    assert by_name["Induction"].related_sidebars == ["Entrancement and Induction"]
+    assert sidebar_by_name["Entrancement and Induction"].related_entries == [
+        ("Entrancement", "abilities"),
+        ("Induction", "abilities"),
+    ]
+    assert "---" not in by_name["Induction"].body
+
+    # Markdown output includes frontmatter sidebars list and clickable footer
+    hex_md = format_ability_markdown(by_name["Hex"])
+    assert "**Related Sidebars:** [[sidebars/Hex-Delay-Modifiers|Hex Delay Modifiers]], [[sidebars/Hex-Effects|Hex Effects]]" in hex_md
+
 
 
