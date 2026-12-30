@@ -6,7 +6,18 @@ from pathlib import Path
 
 from obsidian_ars_magica.bases import generate_abilities_base
 from obsidian_ars_magica.formatters import dump_frontmatter, rewrite_local_links, yaml_quote
-from obsidian_ars_magica.models import AbilityEntry
+from obsidian_ars_magica.models import AbilityEntry, SidebarEntry
+from obsidian_ars_magica.sidebars import (
+    GENERIC_SIDEBAR_TITLES,
+    RawSidebar,
+    format_related_sidebars_footer,
+    format_sidebar_markdown,
+    heading_matches_entry,
+    is_section_end_marker,
+    make_unique_sidebar_name,
+    split_entry_and_sidebars,
+    unwrap_sidebar_markdown,
+)
 
 
 def split_specialties(raw_specialties_text: str) -> list[str]:
@@ -64,6 +75,7 @@ def format_ability_frontmatter(entry: AbilityEntry) -> str:
         "type": entry.ability_type,
         "specialties": entry.specialties,
         "untrained": entry.untrained,
+        "sidebars": entry.sidebar_links,
         "aliases": entry.aliases,
         "tags": entry.tags,
     })
@@ -73,6 +85,9 @@ def format_ability_markdown(entry: AbilityEntry) -> str:
     """Format full markdown document with frontmatter, H1 heading, and body."""
     frontmatter = format_ability_frontmatter(entry)
     body_text = entry.body.strip()
+    footer = format_related_sidebars_footer(entry.sidebar_links)
+    if footer:
+        return f"{frontmatter}\n\n# {entry.name}\n\n{body_text}\n\n{footer}\n"
     return f"{frontmatter}\n\n# {entry.name}\n\n{body_text}\n"
 
 
@@ -83,12 +98,66 @@ def _clean_heading_name(raw_heading: str) -> tuple[str, bool]:
     return cleaned, has_star
 
 
-def parse_abilities(
+def _resolve_ability_sidebars(
+    abilities: list[AbilityEntry],
+    raw_sidebars: list[RawSidebar],
+    source_stem: str | None = None,
+) -> list[SidebarEntry]:
+    """Convert extracted Ability sidebars into standalone SidebarEntry notes and link them."""
+    if not raw_sidebars:
+        return []
+
+    used_filenames: set[str] = set()
+    sidebars: list[SidebarEntry] = []
+
+    for sb in raw_sidebars:
+        # Match every Ability explicitly named in the sidebar heading(s)
+        # (e.g. "Entrancement and Induction" matches both Entrancement and Induction).
+        matched_abilities: list[AbilityEntry] = []
+        if sb.title.lower() not in GENERIC_SIDEBAR_TITLES:
+            for ab in abilities:
+                if any(heading_matches_entry(h, ab.name) for h in sb.headings):
+                    matched_abilities.append(ab)
+
+        # Fallback to the enclosing Ability when the heading does not name an Ability
+        # (e.g. "Memorization Ease Factors" inside Art of Memory, or generic "Example").
+        if not matched_abilities and 0 <= sb.after_entry_index < len(abilities):
+            matched_abilities = [abilities[sb.after_entry_index]]
+
+        if sb.title.lower() in GENERIC_SIDEBAR_TITLES and matched_abilities:
+            base_name = f"{matched_abilities[0].name} {sb.title}"
+        else:
+            base_name = sb.title
+
+        sidebar_name = make_unique_sidebar_name(base_name, used_filenames)
+        unwrapped = unwrap_sidebar_markdown(sb.raw_text, sb.title)
+        rewritten_body = rewrite_local_links(unwrapped, source_stem=source_stem)
+
+        related_refs: list[tuple[str, str]] = []
+        for ab in sorted(matched_abilities, key=lambda item: item.name):
+            related_refs.append((ab.name, "abilities"))
+            if sidebar_name not in ab.related_sidebars:
+                ab.related_sidebars.append(sidebar_name)
+
+        sidebars.append(
+            SidebarEntry(
+                name=sidebar_name,
+                category="Sidebar",
+                body=rewritten_body,
+                source_line=sb.source_line,
+                related_entries=related_refs,
+            )
+        )
+
+    return sidebars
+
+
+def parse_abilities_and_sidebars(
     text: str,
     source_label: str = "source",
     source_stem: str | None = None,
-) -> list[AbilityEntry]:
-    """Parse all Abilities from markdown rules text."""
+) -> tuple[list[AbilityEntry], list[SidebarEntry]]:
+    """Parse all Abilities and their standalone Sidebars from markdown rules text."""
     lines = text.splitlines(keepends=True)
 
     abt_idx: int | None = None
@@ -168,10 +237,11 @@ def parse_abilities(
                 ability_headings.append((i, raw_heading, matched_name, ability_type, has_star))
         i += 1
 
-    # 3. Parse entries and specialties
+    # 3. Parse entries, extract blockquote sidebars, and parse specialties
     entries: list[AbilityEntry] = []
+    raw_sidebars: list[RawSidebar] = []
 
-    for h_idx, (start_line_i, raw_heading, name, ability_type, has_star) in enumerate(
+    for h_idx, (start_line_i, _raw_heading, name, ability_type, has_star) in enumerate(
         ability_headings
     ):
         end_line_i = (
@@ -180,8 +250,21 @@ def parse_abilities(
             else end_idx
         )
 
-        entry_lines = lines[start_line_i + 1 : end_line_i]
-        raw_body = "".join(entry_lines).strip()
+        # Trim trailing chapter-end horizontal rule / page markers
+        trimmed_end = start_line_i + 1
+        while trimmed_end < end_line_i:
+            if is_section_end_marker(lines, trimmed_end, end_line_i):
+                break
+            trimmed_end += 1
+
+        entry_lines = lines[start_line_i + 1 : trimmed_end]
+        raw_body, entry_sidebars = split_entry_and_sidebars(
+            entry_lines,
+            body_start_line_no=start_line_i + 2,
+            section_category="Ability",
+            entry_index=h_idx,
+        )
+        raw_sidebars.extend(entry_sidebars)
         source_line = start_line_i + 1
 
         # Extract specialties list from the body text
@@ -220,35 +303,66 @@ def parse_abilities(
         )
         entries.append(entry)
 
+    sidebars = _resolve_ability_sidebars(entries, raw_sidebars, source_stem=source_stem)
+    return entries, sidebars
+
+
+def parse_abilities(
+    text: str,
+    source_label: str = "source",
+    source_stem: str | None = None,
+) -> list[AbilityEntry]:
+    """Parse all Abilities from markdown rules text."""
+    entries, _ = parse_abilities_and_sidebars(
+        text, source_label=source_label, source_stem=source_stem
+    )
     return entries
+
+
+def extract_abilities_and_sidebars(
+    file_path: Path | str,
+) -> tuple[list[AbilityEntry], list[SidebarEntry]]:
+    """Extract all Abilities and their standalone Sidebars from the core rules markdown file."""
+    path = Path(file_path)
+    content = path.read_text(encoding="utf-8")
+    return parse_abilities_and_sidebars(
+        content, source_label=str(file_path), source_stem=path.stem
+    )
 
 
 def extract_abilities(
     file_path: Path | str,
 ) -> list[AbilityEntry]:
     """Extract all Abilities from the core rules markdown file."""
-    path = Path(file_path)
-    content = path.read_text(encoding="utf-8")
-    return parse_abilities(content, source_label=str(file_path), source_stem=path.stem)
+    entries, _ = extract_abilities_and_sidebars(file_path)
+    return entries
 
 
 def export_abilities(
     source_path: Path | str,
     output_dir: Path | str,
 ) -> dict[str, int]:
-    """Parse core rules and export individual Ability notes."""
+    """Parse core rules and export individual Ability and standalone Sidebar notes."""
     source = Path(source_path)
     target_root = Path(output_dir)
 
     abilities_dir = target_root / "abilities"
     abilities_dir.mkdir(parents=True, exist_ok=True)
 
-    abilities = extract_abilities(source)
+    abilities, sidebars = extract_abilities_and_sidebars(source)
 
     for a in abilities:
         file_path = abilities_dir / a.filename
         content = format_ability_markdown(a)
         file_path.write_text(content, encoding="utf-8")
+
+    if sidebars:
+        sidebars_dir = target_root / "sidebars"
+        sidebars_dir.mkdir(parents=True, exist_ok=True)
+        for s in sidebars:
+            file_path = sidebars_dir / s.filename
+            content = format_sidebar_markdown(s)
+            file_path.write_text(content, encoding="utf-8")
 
     # Generate standalone abilities.base database file
     abilities_base_path = target_root / "abilities.base"
@@ -256,15 +370,18 @@ def export_abilities(
 
     return {
         "abilities": len(abilities),
+        "sidebars": len(sidebars),
     }
 
 
 __all__ = [
     "export_abilities",
     "extract_abilities",
+    "extract_abilities_and_sidebars",
     "format_ability_frontmatter",
     "format_ability_markdown",
     "parse_abilities",
+    "parse_abilities_and_sidebars",
     "split_specialties",
     "yaml_quote",
 ]

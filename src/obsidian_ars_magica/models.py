@@ -85,6 +85,7 @@ class VirtueFlawEntry(BaseNoteEntry):
     unlocks_ability_types: list[str] = field(default_factory=list)
     unlocks_abilities: list[str] = field(default_factory=list)
     unlocks_ability_types_note: str | None = None
+    related_sidebars: list[str] = field(default_factory=list)
 
     @property
     def incompatible_links(self) -> list[str]:
@@ -95,6 +96,11 @@ class VirtueFlawEntry(BaseNoteEntry):
     def unlocked_ability_links(self) -> list[str]:
         """Folder-qualified Obsidian wikilinks for specific unlocked Abilities."""
         return [_format_note_link(name, folder="abilities") for name in self.unlocks_abilities]
+
+    @property
+    def sidebar_links(self) -> list[str]:
+        """Folder-qualified Obsidian wikilinks for related standalone sidebars."""
+        return [_format_note_link(name, folder="sidebars") for name in self.related_sidebars]
 
     @property
     def tags(self) -> list[str]:
@@ -124,13 +130,35 @@ class VirtueFlawEntry(BaseNoteEntry):
 
 
 @dataclass
+class SidebarEntry(BaseNoteEntry):
+    """Represents a standalone multi-entry sidebar note extracted from rules text."""
+
+    category: str = "Sidebar"
+    related_entries: list[tuple[str, str]] = field(default_factory=list)
+
+    @property
+    def related_links(self) -> list[str]:
+        """Folder-qualified Obsidian wikilinks to related Virtue or Flaw notes."""
+        return [
+            _format_note_link(name, folder=folder)
+            for name, folder in self.related_entries
+        ]
+
+
+@dataclass
 class AbilityEntry(BaseNoteEntry):
     """Represents a single parsed Ability."""
 
     ability_type: str = "General"  # e.g., "General", "Academic", "Arcane", "Martial", "Supernatural"
     specialties: list[str] = field(default_factory=list)
     untrained: bool = True
+    related_sidebars: list[str] = field(default_factory=list)
     category: str = "Ability"
+
+    @property
+    def sidebar_links(self) -> list[str]:
+        """Folder-qualified Obsidian wikilinks for related standalone sidebars."""
+        return [_format_note_link(name, folder="sidebars") for name in self.related_sidebars]
 
     @property
     def aliases(self) -> list[str]:

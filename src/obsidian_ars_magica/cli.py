@@ -113,12 +113,20 @@ def main(argv: list[str] | None = None) -> int:
         counts = export_virtues_and_flaws(source_path, output_dir)
         print(f"Successfully extracted {counts['virtues']} Virtues to {output_dir / 'virtues'}")
         print(f"Successfully extracted {counts['flaws']} Flaws to {output_dir / 'flaws'}")
+        if counts.get("sidebars"):
+            print(
+                f"Successfully extracted {counts['sidebars']} Sidebars to {output_dir / 'sidebars'}"
+            )
         print(f"Generated Base databases: {output_dir / 'virtues.base'}, {output_dir / 'flaws.base'}")
         return 0
 
     if args.command == "extract-abilities":
         counts = export_abilities(source_path, output_dir)
         print(f"Successfully extracted {counts['abilities']} Abilities to {output_dir / 'abilities'}")
+        if counts.get("sidebars"):
+            print(
+                f"Successfully extracted {counts['sidebars']} Sidebars to {output_dir / 'sidebars'}"
+            )
         print(f"Generated Base database:  {output_dir / 'abilities.base'}")
         return 0
 
@@ -178,9 +186,19 @@ def main(argv: list[str] | None = None) -> int:
             if stage == "virtues_flaws":
                 print(f"Successfully extracted {counts['virtues']} Virtues to {output_dir / 'virtues'}")
                 print(f"Successfully extracted {counts['flaws']} Flaws to {output_dir / 'flaws'}")
+                if counts.get("sidebars"):
+                    print(
+                        f"Successfully extracted {counts['sidebars']} Sidebars "
+                        f"to {output_dir / 'sidebars'}"
+                    )
                 print(f"Generated Base databases: {output_dir / 'virtues.base'}, {output_dir / 'flaws.base'}")
             elif stage == "abilities":
                 print(f"Successfully extracted {counts['abilities']} Abilities to {output_dir / 'abilities'}")
+                if counts.get("sidebars"):
+                    print(
+                        f"Successfully extracted {counts['sidebars']} Sidebars "
+                        f"to {output_dir / 'sidebars'}"
+                    )
                 print(f"Generated Base database:  {output_dir / 'abilities.base'}")
             elif stage == "spells":
                 print(f"Successfully extracted {counts['spells']} Spells to {output_dir / 'spells'}")

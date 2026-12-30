@@ -18,11 +18,11 @@ def test_export_all_aggregates_counts(tmp_path: Path, monkeypatch: pytest.Monkey
 
     def mock_vf(src: Path, out: Path) -> dict[str, int]:
         calls.append(("vf", src, out))
-        return {"virtues": 10, "flaws": 5}
+        return {"virtues": 10, "flaws": 5, "sidebars": 2}
 
     def mock_ab(src: Path, out: Path) -> dict[str, int]:
         calls.append(("ab", src, out))
-        return {"abilities": 20}
+        return {"abilities": 20, "sidebars": 3}
 
     def mock_sp(src: Path, out: Path) -> dict[str, int]:
         calls.append(("sp", src, out))
@@ -57,6 +57,7 @@ def test_export_all_aggregates_counts(tmp_path: Path, monkeypatch: pytest.Monkey
     assert result == {
         "virtues": 10,
         "flaws": 5,
+        "sidebars": 5,
         "abilities": 20,
         "spells": 30,
         "guidelines": 40,
@@ -67,7 +68,7 @@ def test_export_all_aggregates_counts(tmp_path: Path, monkeypatch: pytest.Monkey
         "natural_weapons": 11,
         "extra_armor": 1,
         "extra_melee_weapons": 1,
-        "total": 221,
+        "total": 226,
     }
 
     assert len(calls) == 6
@@ -279,6 +280,7 @@ def test_export_all_synthetic_end_to_end(tmp_path: Path):
 
     assert counts["virtues"] == 1
     assert counts["flaws"] == 1
+    assert counts["sidebars"] == 0
     assert counts["abilities"] == 1
     assert counts["spells"] == 1
     assert counts["guidelines"] == 1

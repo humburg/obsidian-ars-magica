@@ -6,16 +6,19 @@ from pathlib import Path
 import pytest
 
 from obsidian_ars_magica.abilities import extract_abilities
-from obsidian_ars_magica.models import VirtueFlawEntry
+from obsidian_ars_magica.models import SidebarEntry, VirtueFlawEntry
 from obsidian_ars_magica.virtues_flaws import (
     KNOWN_ABILITY_TYPES,
     export_virtues_and_flaws,
     extract_virtues_and_flaws,
+    extract_virtues_flaws_and_sidebars,
     format_entry_markdown,
+    format_sidebar_markdown,
     parse_ability_type_unlocks,
     parse_qualifiers,
     parse_selection_rules,
     parse_virtues_and_flaws,
+    parse_virtues_flaws_and_sidebars,
 )
 
 CORE_RULES_PATH = Path(
@@ -915,12 +918,64 @@ def test_export_virtues_and_flaws(tmp_path: Path):
 
     assert counts["virtues"] == 318
     assert counts["flaws"] == 308
+    assert counts["sidebars"] == 16
 
     virtues_dir = tmp_path / "virtues"
     flaws_dir = tmp_path / "flaws"
+    sidebars_dir = tmp_path / "sidebars"
 
     assert len(list(virtues_dir.glob("*.md"))) == 318
     assert len(list(flaws_dir.glob("*.md"))) == 308
+    assert len(list(sidebars_dir.glob("*.md"))) == 16
+
+    animal_sidebar = sidebars_dir / "Animal-Characters.md"
+    assert animal_sidebar.exists()
+    animal_sidebar_text = animal_sidebar.read_text(encoding="utf-8")
+    assert 'name: "Animal Characters"' in animal_sidebar_text
+    assert 'category: "Sidebar"' in animal_sidebar_text
+    assert "[[virtues/Domestic-Animal|Domestic Animal]]" in animal_sidebar_text
+    assert "[[flaws/Companion-Animal|Companion Animal]]" in animal_sidebar_text
+    assert "[[flaws/Form-Monstrosity|(Form) Monstrosity]]" in animal_sidebar_text
+
+    templar_sidebar = sidebars_dir / "The-Knights-Templar.md"
+    assert templar_sidebar.exists()
+    templar_sidebar_text = templar_sidebar.read_text(encoding="utf-8")
+    assert 'name: "The Knights Templar"' in templar_sidebar_text
+    assert "[[virtues/Templar-Administrator|Templar Administrator]]" in templar_sidebar_text
+    assert "[[virtues/Templar-Commander|Templar Commander]]" in templar_sidebar_text
+
+    foci_sidebar = sidebars_dir / "Sample-Major-Magical-Foci.md"
+    assert foci_sidebar.exists()
+    foci_sidebar_text = foci_sidebar.read_text(encoding="utf-8")
+    assert 'name: "Sample Major Magical Foci"' in foci_sidebar_text
+    assert "[[virtues/Major-Magical-Focus|Major Magical Focus]]" in foci_sidebar_text
+
+    perf_abilities_sidebar = sidebars_dir / "Performance-Abilities.md"
+    assert perf_abilities_sidebar.exists()
+    perf_abilities_text = perf_abilities_sidebar.read_text(encoding="utf-8")
+    assert "## Sorcerous Music (Performance Magic)" in perf_abilities_text
+    assert "[[virtues/Performance-Magic|Performance Magic]]" in perf_abilities_text
+
+    # Related Virtues link back to their standalone sidebar notes
+    domestic_animal_text = (virtues_dir / "Domestic-Animal.md").read_text(encoding="utf-8")
+    assert 'sidebars:\n  - "[[sidebars/Animal-Characters|Animal Characters]]"' in domestic_animal_text
+    assert "**Related Sidebar:** [[sidebars/Animal-Characters|Animal Characters]]" in domestic_animal_text
+
+    templar_admin_text = (virtues_dir / "Templar-Administrator.md").read_text(encoding="utf-8")
+    assert 'sidebars:\n  - "[[sidebars/The-Knights-Templar|The Knights Templar]]"' in templar_admin_text
+    assert "**Related Sidebar:** [[sidebars/The-Knights-Templar|The Knights Templar]]" in templar_admin_text
+
+    # Performance Magic links to all four of its extracted sidebars
+    perf_magic_text = (virtues_dir / "Performance-Magic.md").read_text(encoding="utf-8")
+    assert "[[sidebars/Performance-Magic-Example|Performance Magic Example]]" in perf_magic_text
+    assert "[[sidebars/Performance-Abilities|Performance Abilities]]" in perf_magic_text
+    assert "[[sidebars/Recognizing-Performance-Magic|Recognizing Performance Magic]]" in perf_magic_text
+    assert "[[sidebars/Sorcerous-Music-Example|Sorcerous Music Example]]" in perf_magic_text
+
+    # Persona has clean body without Performance Abilities sidebar
+    persona_text = (virtues_dir / "Persona.md").read_text(encoding="utf-8")
+    assert "Performance Abilities" not in persona_text
+    assert "sidebars: []" in persona_text
 
     sample_virtue = virtues_dir / "Major-Magical-Focus.md"
     assert sample_virtue.exists()
@@ -931,7 +986,9 @@ def test_export_virtues_and_flaws(tmp_path: Path):
     assert '  - "[[Minor-Magical-Focus|Minor Magical Focus]]"' in content
     assert '  - "[[Mythic-Blood|Mythic Blood]]"' in content
     assert "# Major Magical Focus" in content
-    assert "> #### Sample Major Magical Foci" in content
+    assert "> #### Sample Major Magical Foci" not in content
+    assert 'sidebars:\n  - "[[sidebars/Sample-Major-Magical-Foci|Sample Major Magical Foci]]"' in content
+    assert "**Related Sidebar:** [[sidebars/Sample-Major-Magical-Foci|Sample Major Magical Foci]]" in content
 
     educated_content = (virtues_dir / "Educated.md").read_text(encoding="utf-8")
     assert 'unlocks_ability_types:\n  - "Academic"' in educated_content
@@ -1027,5 +1084,299 @@ Compare with [page 85](#harnessed-magic) and [*Covenants*, page 11](<Ars Magica 
         "[[sources/Ars Magica 5e - Covenants#minor-site-hooks|*Covenants*, page 11]]"
         in flaws[0].body
     )
+
+
+def test_parse_virtues_and_flaws_relocates_sidebars_and_strips_epigraph():
+    sample = """# Chapter 4: Virtues and Flaws
+
+## List of Virtues
+[Doctor in (Faculty)](#doctor-in-faculty)
+
+## Virtues
+
+#### Doctor in (Faculty)
+*Major, Social Status*<br>
+The character has achieved a doctorate at a university.
+
+> #### Animal Characters
+>
+> An animal can have personality and add greatly to stories, just as a human can.
+
+#### Domestic Animal
+*Free, Social Status, animals only*<br>
+The character is an animal who is the property of a covenant or character.
+
+#### Perfectus
+*Minor, Social Status*<br>
+You are one of the leaders of the Cathar heretics.
+
+<!-- p. 101 --><a id="page-101"></a>
+
+> #### Example
+>
+> Orlando is a musician and magus, and knows Sorcerous Music and Subtle Magic.
+
+#### Performance Magic
+*Minor, Hermetic*<br>
+This Virtue lets the magus conceal spellcasting by using the actions or words of some Ability.
+
+> #### Example
+>
+> Harold knows Performance Magic (Hunt) and succeeds with his simple Hunt roll.
+
+#### Persona
+*Minor, Supernatural*<br>
+The character may adopt one or more flawless disguises. Choosing this Virtue confers the Supernatural Ability Persona 1.
+
+<!-- p. 102 --><a id="page-102"></a>
+
+> #### Performance Abilities
+>
+> Of the Abilities listed in this book, the following qualify for Performance Magic: Athletics, Music.
+>
+> #### Sorcerous Music (Performance Magic)
+>
+> Performance Magic (Music) is often known as Sorcerous Music.
+
+> #### Recognizing Performance Magic
+>
+> Most people do not recognize performing an Ability as spellcasting.
+
+#### Piercing Gaze
+*Minor, General*<br>
+By staring intently at people you make them feel uneasy.
+
+> #### How Potent Magic Works
+>
+> A Potent spell has a bonus known as its Potency.
+
+<!-- p. 104 --><a id="page-104"></a>
+
+#### Potent Magic
+*Major or Minor, Hermetic*<br>
+Potent Magic provides the maga with a bonus in her field of magic.
+
+#### Tainted Treasure
+*Minor, General, Tainted*<br>
+The character has inherited or acquired a vast amount of treasure.
+
+> #### The Knights Templar
+>
+> The Poor Knights of the Temple of Solomon are an influential order in Mythic Europe.
+
+#### Templar Administrator
+*Minor, Social Status*<br>
+The character is an administrator for the Poor Knights of the Temple of Solomon.
+
+## List of Flaws
+[Wrathful](#wrathful)
+
+## Flaws
+
+#### Wrathful
+*Major or Minor, Personality*<br>
+You are prone to anger over the smallest issues.
+
+---
+
+<!-- p. 155 --><a id="page-155"></a>
+
+> Torches flicker under a bright flare of magelight!
+
+# Chapter 5: Abilities
+"""
+    virtues, flaws, sidebars = parse_virtues_flaws_and_sidebars(sample)
+    by_name = {e.name: e for e in virtues + flaws}
+    sidebar_by_name = {s.name: s for s in sidebars}
+
+    # No entry body should contain any blockquote sidebar or dangling page marker
+    for entry in virtues + flaws:
+        assert "\n>" not in entry.body
+        assert not entry.body.startswith(">")
+
+    assert "Performance Abilities" not in by_name["Persona"].body
+    assert "<!-- p. 102 -->" not in by_name["Persona"].body
+    assert by_name["Persona"].related_sidebars == []
+
+    assert "Sorcerous Music" not in by_name["Perfectus"].body
+    assert "<!-- p. 101 -->" not in by_name["Perfectus"].body
+    assert by_name["Perfectus"].related_sidebars == []
+
+    # Performance Magic links to all four of its sidebars in reading order
+    assert by_name["Performance Magic"].related_sidebars == [
+        "Performance Magic Example",
+        "Performance Abilities",
+        "Recognizing Performance Magic",
+        "Sorcerous Music Example",
+    ]
+    assert "Harold knows Performance Magic (Hunt)" in sidebar_by_name["Performance Magic Example"].body
+    assert "Orlando is a musician and magus" in sidebar_by_name["Sorcerous Music Example"].body
+    assert "## Sorcerous Music (Performance Magic)" in sidebar_by_name["Performance Abilities"].body
+
+    # Piercing Gaze has no sidebar; Potent Magic links to How Potent Magic Works
+    assert "How Potent Magic Works" not in by_name["Piercing Gaze"].body
+    assert by_name["Piercing Gaze"].related_sidebars == []
+    assert by_name["Potent Magic"].related_sidebars == ["How Potent Magic Works"]
+    assert sidebar_by_name["How Potent Magic Works"].related_entries == [
+        ("Potent Magic", "virtues")
+    ]
+
+    # Standalone multi-entry sidebars are removed from unrelated entries and linked to relevant ones
+    assert "Animal Characters" not in by_name["Doctor in (Faculty)"].body
+    assert by_name["Doctor in (Faculty)"].related_sidebars == []
+    assert by_name["Domestic Animal"].related_sidebars == ["Animal Characters"]
+
+    assert "The Knights Templar" not in by_name["Tainted Treasure"].body
+    assert by_name["Tainted Treasure"].related_sidebars == []
+    assert by_name["Templar Administrator"].related_sidebars == ["The Knights Templar"]
+
+    # Chapter epigraph after --- and page marker must be stripped from Wrathful
+    assert "Torches flicker" not in by_name["Wrathful"].body
+    assert "---" not in by_name["Wrathful"].body
+
+
+@pytest.mark.skipif(not CORE_RULES_PATH.exists(), reason="Core rules file not found")
+def test_extract_virtues_and_flaws_core_rules_sidebars():
+    virtues, flaws, sidebars = extract_virtues_flaws_and_sidebars(CORE_RULES_PATH)
+    by_name = {e.name: e for e in virtues + flaws}
+    sidebar_by_name = {s.name: s for s in sidebars}
+
+    # All 16 Chapter 4 sidebars extracted with unique filenames
+    assert len(sidebars) == 16
+    assert len({s.filename for s in sidebars}) == 16
+
+    # No Virtue or Flaw body retains any blockquote sidebar
+    for entry in virtues + flaws:
+        assert "\n>" not in entry.body, f"Unexpected blockquote in {entry.name}"
+        assert not entry.body.startswith(">"), f"Unexpected blockquote in {entry.name}"
+
+    # Displaced sidebars and epigraph removed from unrelated entries
+    assert "Performance Abilities" not in by_name["Persona"].body
+    assert "Orlando" not in by_name["Perfectus"].body
+    assert "How Potent Magic Works" not in by_name["Piercing Gaze"].body
+    assert "Animal Characters" not in by_name["Doctor in (Faculty)"].body
+    assert "The Knights Templar" not in by_name["Tainted Treasure"].body
+    assert "Torches flicker" not in by_name["Wrathful"].body
+    assert "---" not in by_name["Wrathful"].body
+    for clean_name in (
+        "Persona",
+        "Perfectus",
+        "Piercing Gaze",
+        "Doctor in (Faculty)",
+        "Tainted Treasure",
+        "Wrathful",
+    ):
+        assert by_name[clean_name].related_sidebars == []
+
+    # Relocated & entry-specific sidebars linked bidirectionally from their owning entries
+    assert by_name["Performance Magic"].related_sidebars == [
+        "Performance Magic Example",
+        "Performance Abilities",
+        "Recognizing Performance Magic",
+        "Sorcerous Music Example",
+    ]
+    assert by_name["Potent Magic"].related_sidebars == ["How Potent Magic Works"]
+    assert by_name["Atlantean Magic"].related_sidebars == ["Possible Abuses of Storms"]
+    assert by_name["Greater Benediction"].related_sidebars == ["Greater Benediction Examples"]
+    assert by_name["Kassalan Exorcism"].related_sidebars == ["Kassalan Dust"]
+    assert by_name["Lesser Benediction"].related_sidebars == ["Lesser Benediction Examples"]
+    assert by_name["Major Magical Focus"].related_sidebars == ["Sample Major Magical Foci"]
+    assert by_name["Minor Magical Focus"].related_sidebars == ["Sample Minor Magical Foci"]
+    assert by_name["Study Bonus"].related_sidebars == ["Study Bonus Examples"]
+    assert by_name["Warped Senses"].related_sidebars == ["Environmental Temperatures"]
+    assert set(by_name["(Form) Monstrosity"].related_sidebars) == {
+        "Animal Characters",
+        "Monstrosity Examples",
+    }
+
+    assert set(sidebar_by_name["Animal Characters"].related_entries) == {
+        ("(Form) Monstrosity", "flaws"),
+        ("Companion Animal", "flaws"),
+        ("Domestic Animal", "virtues"),
+        ("Ferocity", "virtues"),
+    }
+    assert set(sidebar_by_name["The Knights Templar"].related_entries) == {
+        ("Templar Administrator", "virtues"),
+        ("Templar Commander", "virtues"),
+        ("Templar Confrere or Consoeur", "virtues"),
+        ("Templar Office Holder", "virtues"),
+        ("Templar Prestige", "virtues"),
+        ("Templar Servant", "virtues"),
+        ("Templar Specialist", "virtues"),
+    }
+
+
+def test_sidebar_entry_formatting_and_edge_cases():
+    sidebar = SidebarEntry(
+        name="The Knights Templar",
+        body="The Poor Knights of the Temple of Solomon are an influential order.",
+        related_entries=[
+            ("Templar Administrator", "virtues"),
+            ("Templar Commander", "virtues"),
+        ],
+    )
+    assert sidebar.filename == "The-Knights-Templar.md"
+    assert sidebar.tags == ["sidebar"]
+    md = format_sidebar_markdown(sidebar)
+    assert 'name: "The Knights Templar"' in md
+    assert 'category: "Sidebar"' in md
+    assert '  - "[[virtues/Templar-Administrator|Templar Administrator]]"' in md
+    assert "# The Knights Templar" in md
+    assert "## Related\n\n- [[virtues/Templar-Administrator|Templar Administrator]]" in md
+
+    # Entry with multiple related sidebars uses plural footer label
+    multi_entry = VirtueFlawEntry(
+        name="Example Virtue",
+        category="Virtue",
+        cost="Minor",
+        types=["General"],
+        related_sidebars=["Animal Characters", "The Knights Templar"],
+        body="Some description.",
+    )
+    entry_md = format_entry_markdown(multi_entry)
+    assert (
+        "**Related Sidebars:** [[sidebars/Animal-Characters|Animal Characters]], "
+        "[[sidebars/The-Knights-Templar|The Knights Templar]]"
+    ) in entry_md
+
+    # Untitled blockquotes remain inline in prose; inline generic Example stays on preceding entry
+    sample = """# Chapter 4: Virtues and Flaws
+
+## List of Virtues
+[Sample Virtue](#sample-virtue)
+
+## Virtues
+
+#### Sample Virtue
+*Minor, General*<br>
+A proverb says:
+
+> Fortune favors the bold.
+
+> #### Example
+>
+> A quick illustration without a page break.
+
+## List of Flaws
+[Sample Flaw](#sample-flaw)
+
+## Flaws
+
+#### Sample Flaw
+*Minor, Personality*<br>
+A minor flaw.
+
+# Chapter 5: Abilities
+"""
+    virtues, flaws, sidebars = parse_virtues_flaws_and_sidebars(sample)
+    assert len(sidebars) == 1
+    assert sidebars[0].name == "Sample Virtue Example"
+    assert sidebars[0].related_entries == [("Sample Virtue", "virtues")]
+    assert "> Fortune favors the bold." in virtues[0].body
+    assert "> #### Example" not in virtues[0].body
+    assert virtues[0].related_sidebars == ["Sample Virtue Example"]
+    assert len(flaws) == 1
+
+
 
 

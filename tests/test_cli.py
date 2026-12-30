@@ -25,14 +25,14 @@ MOCKED_SUBCOMMANDS = [
     (
         "extract-virtues-flaws",
         "obsidian_ars_magica.cli.export_virtues_and_flaws",
-        {"virtues": 12, "flaws": 8},
-        ["12 Virtues", "8 Flaws", "virtues.base", "flaws.base"],
+        {"virtues": 12, "flaws": 8, "sidebars": 2},
+        ["12 Virtues", "8 Flaws", "2 Sidebars", "virtues.base", "flaws.base"],
     ),
     (
         "extract-abilities",
         "obsidian_ars_magica.cli.export_abilities",
-        {"abilities": 42},
-        ["42 Abilities", "abilities.base"],
+        {"abilities": 42, "sidebars": 6},
+        ["42 Abilities", "6 Sidebars", "abilities.base"],
     ),
     (
         "extract-spells",
@@ -244,8 +244,8 @@ def test_cli_extract_all_success(
 
     def fake_export_all(src: Path, out: Path, progress_callback: Any = None) -> dict[str, int]:
         if progress_callback:
-            progress_callback("virtues_flaws", {"virtues": 10, "flaws": 15})
-            progress_callback("abilities", {"abilities": 25})
+            progress_callback("virtues_flaws", {"virtues": 10, "flaws": 15, "sidebars": 2})
+            progress_callback("abilities", {"abilities": 25, "sidebars": 6})
             progress_callback("spells", {"spells": 50})
             progress_callback("guidelines", {"guidelines": 5})
             progress_callback("equipment", {"armor": 6, "melee_weapons": 28, "missile_weapons": 7})
@@ -276,7 +276,9 @@ def test_cli_extract_all_success(
     assert f"Exporting to:   {output_dir}" in captured.out
     assert f"Successfully extracted 10 Virtues to {output_dir / 'virtues'}" in captured.out
     assert f"Successfully extracted 15 Flaws to {output_dir / 'flaws'}" in captured.out
+    assert f"Successfully extracted 2 Sidebars to {output_dir / 'sidebars'}" in captured.out
     assert f"Successfully extracted 25 Abilities to {output_dir / 'abilities'}" in captured.out
+    assert f"Successfully extracted 6 Sidebars to {output_dir / 'sidebars'}" in captured.out
     assert f"Successfully extracted 50 Spells to {output_dir / 'spells'}" in captured.out
     assert f"Successfully extracted 5 Guideline sections to {output_dir / 'guidelines'}" in captured.out
     assert f"Successfully extracted 6 Armor entries to {output_dir / 'equipment' / 'armor'}" in captured.out
