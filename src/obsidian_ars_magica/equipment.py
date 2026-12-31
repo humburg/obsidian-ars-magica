@@ -35,6 +35,8 @@ WEAPON_ABILITY_CANONICAL: dict[str, str] = {
     "thrown weapon": "Thrown Weapon",
     "bow": "Bows",
     "bows": "Bows",
+    "crossbow": "Crossbow",
+    "profession: naffatun": "Profession: Naffatun",
 }
 
 # Known table abbreviations expanded for display titles
@@ -85,15 +87,24 @@ def normalize_equipment_name(raw_name: str) -> tuple[str, str, int]:
     return clean_table_name, clean_table_name, footnote_count
 
 
-def parse_stat_int(raw_value: str) -> int | None:
-    """Parse an integer statistic cell, handling Unicode dashes, '+' signs, and 'n/a'."""
+def parse_stat_num(raw_value: str) -> int | float | None:
+    """Parse an int or float statistic cell, handling Unicode dashes, '+', '*', and 'n/a'."""
     cleaned = raw_value.strip()
+    cleaned = re.sub(r"(?:\\?\*)+\s*$", "", cleaned).strip()
     if not cleaned or cleaned.lower() == "n/a":
         return None
-    # Normalize Unicode en-dash, em-dash, and minus sign to ASCII hyphen-minus
     cleaned = cleaned.replace("\u2013", "-").replace("\u2014", "-").replace("\u2212", "-")
     cleaned = cleaned.lstrip("+").strip()
-    return int(cleaned)
+    val = float(cleaned)
+    return int(val) if val.is_integer() else val
+
+
+def parse_stat_int(raw_value: str) -> int | None:
+    """Parse an integer statistic cell, handling Unicode dashes, '+' signs, and 'n/a'."""
+    val = parse_stat_num(raw_value)
+    if val is None:
+        return None
+    return int(val)
 
 
 def normalize_cost(raw_value: str) -> str | None:
@@ -110,13 +121,14 @@ def normalize_weapon_ability(raw_value: str) -> str:
     return WEAPON_ABILITY_CANONICAL.get(cleaned.lower(), cleaned)
 
 
-def format_signed_stat(value: int | None, *, signed: bool = True) -> str:
-    """Format a stat value for metadata callouts ('+4', '-1', '0', or 'n/a')."""
+def format_signed_stat(value: float | None, *, signed: bool = True) -> str:
+    """Format a stat value for metadata callouts ('+4', '-1', '0', '1.5', or 'n/a')."""
     if value is None:
         return "n/a"
+    display = str(int(value)) if isinstance(value, float) and value.is_integer() else str(value)
     if signed and value > 0:
-        return f"+{value}"
-    return str(value)
+        return f"+{display}"
+    return display
 
 
 def _is_separator_row(cells: list[str]) -> bool:
@@ -534,11 +546,15 @@ def format_armor_frontmatter(entry: ArmorEntry) -> str:
     return dump_frontmatter({
         "name": entry.name,
         "category": entry.category,
+        "armor_type": entry.armor_type,
         "partial_prot": entry.partial_prot,
         "partial_load": entry.partial_load,
         "full_prot": entry.full_prot,
         "full_load": entry.full_load,
+        "perception_penalty": entry.perception_penalty,
         "cost": entry.cost,
+        "animal_only": entry.animal_only,
+        "source": entry.source,
         "aliases": entry.aliases,
         "tags": entry.tags,
     })
@@ -549,28 +565,44 @@ def format_armor_markdown(entry: ArmorEntry) -> str:
     fm = format_armor_frontmatter(entry)
     cost_disp = entry.cost or "n/a"
 
-    if entry.partial_prot is not None or entry.partial_load is not None:
-        partial_line = (
-            f"Prot {format_signed_stat(entry.partial_prot, signed=False)}, "
-            f"Load {format_signed_stat(entry.partial_load, signed=False)}"
+    header_parts = ["**Armor**", f"**Cost:** {cost_disp}"]
+    if entry.armor_type and entry.armor_type != "Body Armor":
+        header_parts.append(f"**Type:** {entry.armor_type}")
+    if entry.animal_only:
+        header_parts.append("**Animal Only**")
+    if entry.source and entry.source != "Definitive Edition":
+        header_parts.append(f"**Source:** {entry.source}")
+
+    callout_lines = [f"> [!metadata] {' | '.join(header_parts)}"]
+    if entry.armor_type in ("Surcoat/Greaves", "Helmet"):
+        stat_line = (
+            f"> - **Prot:** {format_signed_stat(entry.partial_prot)} | "
+            f"**Load:** {format_signed_stat(entry.partial_load, signed=False)}"
         )
+        if entry.perception_penalty is not None:
+            stat_line += f" | **Perception Penalty:** {format_signed_stat(entry.perception_penalty)}"
+        callout_lines.append(stat_line)
     else:
-        partial_line = "n/a"
+        if entry.partial_prot is not None or entry.partial_load is not None:
+            partial_line = (
+                f"Prot {format_signed_stat(entry.partial_prot, signed=False)}, "
+                f"Load {format_signed_stat(entry.partial_load, signed=False)}"
+            )
+        else:
+            partial_line = "n/a"
 
-    if entry.full_prot is not None or entry.full_load is not None:
-        full_line = (
-            f"Prot {format_signed_stat(entry.full_prot, signed=False)}, "
-            f"Load {format_signed_stat(entry.full_load, signed=False)}"
-        )
-    else:
-        full_line = "n/a"
+        if entry.full_prot is not None or entry.full_load is not None:
+            full_line = (
+                f"Prot {format_signed_stat(entry.full_prot, signed=False)}, "
+                f"Load {format_signed_stat(entry.full_load, signed=False)}"
+            )
+        else:
+            full_line = "n/a"
 
-    callout = (
-        f"> [!metadata] **Armor** | **Cost:** {cost_disp}\n"
-        f"> - **Partial:** {partial_line}\n"
-        f"> - **Full:** {full_line}"
-    )
+        callout_lines.append(f"> - **Partial:** {partial_line}")
+        callout_lines.append(f"> - **Full:** {full_line}")
 
+    callout = "\n".join(callout_lines)
     body = entry.body.strip()
     if body:
         return f"{fm}\n\n# {entry.name}\n\n{callout}\n\n{body}\n"
@@ -579,7 +611,7 @@ def format_armor_markdown(entry: ArmorEntry) -> str:
 
 def format_melee_weapon_frontmatter(entry: MeleeWeaponEntry) -> str:
     """Format YAML frontmatter for a Melee Weapon note."""
-    return dump_frontmatter({
+    meta: dict = {
         "name": entry.name,
         "category": entry.category,
         "ability": entry.ability,
@@ -590,10 +622,19 @@ def format_melee_weapon_frontmatter(entry: MeleeWeaponEntry) -> str:
         "strength": entry.strength,
         "load": entry.load,
         "cost": entry.cost,
+        "animal_only": entry.animal_only,
+        "source": entry.source,
         "footnote": entry.footnote or None,
-        "aliases": entry.aliases,
-        "tags": entry.tags,
-    })
+    }
+    if entry.availability is not None:
+        meta["availability"] = entry.availability
+    if entry.damage_types:
+        meta["damage_types"] = entry.damage_types
+    if entry.damage_levels is not None:
+        meta["damage_levels"] = entry.damage_levels
+    meta["aliases"] = entry.aliases
+    meta["tags"] = entry.tags
+    return dump_frontmatter(meta)
 
 
 def format_melee_weapon_markdown(entry: MeleeWeaponEntry) -> str:
@@ -602,8 +643,18 @@ def format_melee_weapon_markdown(entry: MeleeWeaponEntry) -> str:
     cost_disp = entry.cost or "n/a"
     ability_disp = entry.ability_link or entry.ability
 
+    header_parts = [
+        "**Melee Weapon**",
+        f"**Ability:** {ability_disp}",
+        f"**Cost:** {cost_disp}",
+    ]
+    if entry.animal_only:
+        header_parts.append("**Animal Only**")
+    if entry.source and entry.source != "Definitive Edition":
+        header_parts.append(f"**Source:** {entry.source}")
+
     callout_lines = [
-        f"> [!metadata] **Melee Weapon** | **Ability:** {ability_disp} | **Cost:** {cost_disp}",
+        f"> [!metadata] {' | '.join(header_parts)}",
         (
             f"> - **Init:** {format_signed_stat(entry.init)} | "
             f"**Atk:** {format_signed_stat(entry.atk)} | "
@@ -627,7 +678,7 @@ def format_melee_weapon_markdown(entry: MeleeWeaponEntry) -> str:
 
 def format_missile_weapon_frontmatter(entry: MissileWeaponEntry) -> str:
     """Format YAML frontmatter for a Missile Weapon note."""
-    return dump_frontmatter({
+    meta: dict = {
         "name": entry.name,
         "category": entry.category,
         "ability": entry.ability,
@@ -640,10 +691,20 @@ def format_missile_weapon_frontmatter(entry: MissileWeaponEntry) -> str:
         "load": entry.load,
         "cost": entry.cost,
         "two_handed": entry.two_handed,
+        "is_ammunition": entry.is_ammunition,
+        "animal_only": entry.animal_only,
+        "source": entry.source,
         "footnote": entry.footnote or None,
-        "aliases": entry.aliases,
-        "tags": entry.tags,
-    })
+    }
+    if entry.availability is not None:
+        meta["availability"] = entry.availability
+    if entry.damage_types:
+        meta["damage_types"] = entry.damage_types
+    if entry.damage_levels is not None:
+        meta["damage_levels"] = entry.damage_levels
+    meta["aliases"] = entry.aliases
+    meta["tags"] = entry.tags
+    return dump_frontmatter(meta)
 
 
 def format_missile_weapon_markdown(entry: MissileWeaponEntry) -> str:
@@ -652,8 +713,20 @@ def format_missile_weapon_markdown(entry: MissileWeaponEntry) -> str:
     cost_disp = entry.cost or "n/a"
     ability_disp = entry.ability_link or entry.ability
 
+    header_parts = [
+        "**Missile Weapon**",
+        f"**Ability:** {ability_disp}",
+        f"**Cost:** {cost_disp}",
+    ]
+    if entry.is_ammunition:
+        header_parts.append("**Ammunition**")
+    if entry.animal_only:
+        header_parts.append("**Animal Only**")
+    if entry.source and entry.source != "Definitive Edition":
+        header_parts.append(f"**Source:** {entry.source}")
+
     callout_lines = [
-        f"> [!metadata] **Missile Weapon** | **Ability:** {ability_disp} | **Cost:** {cost_disp}",
+        f"> [!metadata] {' | '.join(header_parts)}",
         (
             f"> - **Init:** {format_signed_stat(entry.init)} | "
             f"**Atk:** {format_signed_stat(entry.atk)} | "
@@ -679,8 +752,11 @@ def format_missile_weapon_markdown(entry: MissileWeaponEntry) -> str:
 def export_equipment(
     source_path: Path | str,
     output_dir: Path | str,
+    *,
+    supplements_dir: Path | str | None = None,
+    include_supplements: bool = True,
 ) -> dict[str, int]:
-    """Parse core rules and export Armor, Melee Weapon, and Missile Weapon notes and Bases."""
+    """Parse core rules (and optional supplements) and export Equipment notes and Bases."""
     source = Path(source_path)
     target_root = Path(output_dir)
 
@@ -693,6 +769,21 @@ def export_equipment(
     missile_dir.mkdir(parents=True, exist_ok=True)
 
     armor_entries, melee_entries, missile_entries = extract_equipment(source)
+    supp_natural = []
+
+    if include_supplements:
+        from obsidian_ars_magica.supplement_equipment import extract_supplement_equipment
+
+        supp_dir = Path(supplements_dir) if supplements_dir is not None else source.parent
+        supp_armor, supp_melee, supp_missile, supp_natural = extract_supplement_equipment(
+            supp_dir,
+            de_armor=armor_entries,
+            de_melee=melee_entries,
+            de_missile=missile_entries,
+        )
+        armor_entries.extend(supp_armor)
+        melee_entries.extend(supp_melee)
+        missile_entries.extend(supp_missile)
 
     for armor in armor_entries:
         (armor_dir / armor.filename).write_text(
@@ -709,6 +800,20 @@ def export_equipment(
             format_missile_weapon_markdown(weapon), encoding="utf-8"
         )
 
+    if supp_natural:
+        from obsidian_ars_magica.bases import generate_natural_weapons_base
+        from obsidian_ars_magica.bestiary import format_natural_weapon_markdown
+
+        natural_dir = target_root / "equipment" / "natural-weapons"
+        natural_dir.mkdir(parents=True, exist_ok=True)
+        for nw in supp_natural:
+            (natural_dir / nw.filename).write_text(
+                format_natural_weapon_markdown(nw), encoding="utf-8"
+            )
+        (target_root / "natural-weapons.base").write_text(
+            generate_natural_weapons_base(), encoding="utf-8"
+        )
+
     # Generate standalone .base database files at output root
     (target_root / "armor.base").write_text(generate_armor_base(), encoding="utf-8")
     (target_root / "melee-weapons.base").write_text(
@@ -718,11 +823,14 @@ def export_equipment(
         generate_missile_weapons_base(), encoding="utf-8"
     )
 
-    return {
+    counts: dict[str, int] = {
         "armor": len(armor_entries),
         "melee_weapons": len(melee_entries),
         "missile_weapons": len(missile_entries),
     }
+    if supp_natural:
+        counts["natural_weapons"] = len(supp_natural)
+    return counts
 
 
 __all__ = [
@@ -743,4 +851,5 @@ __all__ = [
     "normalize_weapon_ability",
     "parse_equipment",
     "parse_stat_int",
+    "parse_stat_num",
 ]

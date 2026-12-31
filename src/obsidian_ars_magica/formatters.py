@@ -109,6 +109,8 @@ def dump_frontmatter(metadata: dict[str, Any]) -> str:
             lines.append(f"{key}: {'true' if value else 'false'}")
         elif isinstance(value, int):
             lines.append(f"{key}: {value}")
+        elif isinstance(value, float):
+            lines.append(f"{key}: {int(value) if value.is_integer() else value}")
         elif isinstance(value, str):
             lines.append(f"{key}: {yaml_quote(value)}")
         elif isinstance(value, (list, tuple)):
@@ -121,6 +123,8 @@ def dump_frontmatter(metadata: dict[str, Any]) -> str:
                         lines.append(f"  - {yaml_quote(item)}")
                     elif isinstance(item, bool):
                         lines.append(f"  - {'true' if item else 'false'}")
+                    elif isinstance(item, float):
+                        lines.append(f"  - {int(item) if item.is_integer() else item}")
                     else:
                         lines.append(f"  - {item}")
         elif value is None:

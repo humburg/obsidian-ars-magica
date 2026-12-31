@@ -979,6 +979,7 @@ def format_natural_weapon_frontmatter(entry: NaturalWeaponEntry) -> str:
         "atk": entry.atk,
         "dfn": entry.dfn,
         "dam": entry.dam,
+        "source": entry.source,
         "aliases": entry.aliases,
         "tags": entry.tags,
     })
@@ -989,8 +990,12 @@ def format_natural_weapon_markdown(entry: NaturalWeaponEntry) -> str:
     fm = format_natural_weapon_frontmatter(entry)
     ability_disp = entry.ability_link or entry.ability
 
+    header = f"> [!metadata] **Natural Weapon** | **Ability:** {ability_disp}"
+    if entry.source and entry.source != "Definitive Edition":
+        header += f" | **Source:** {entry.source}"
+
     callout = "\n".join([
-        f"> [!metadata] **Natural Weapon** | **Ability:** {ability_disp}",
+        header,
         (
             f"> - **Init:** {format_signed_stat(entry.init)} | "
             f"**Atk:** {format_signed_stat(entry.atk)} | "

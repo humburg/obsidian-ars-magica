@@ -125,6 +125,9 @@ def test_equipment_model_properties():
     assert long_bow.aliases == ["Long Bow", "Bow, Long"]
     assert long_bow.tags == ["equipment", "missile-weapon", "bows", "two-handed", "expensive"]
 
+    crossbow = MissileWeaponEntry(name="Crossbow", ability="Crossbow")
+    assert crossbow.ability_link == "[[abilities/Crossbow|Crossbow]]"
+
 
 def test_format_armor_frontmatter_and_markdown():
     entry = ArmorEntry(
@@ -145,6 +148,9 @@ def test_format_armor_frontmatter_and_markdown():
     assert "full_prot:" in fm
     assert "full_load:" in fm
     assert 'cost: "Inexpensive"' in fm
+    assert 'armor_type: "Body Armor"' in fm
+    assert "animal_only: false" in fm
+    assert 'source: "Definitive Edition"' in fm
 
     md = format_armor_markdown(entry)
     assert "# Quilted/Fur" in md
