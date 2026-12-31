@@ -10,6 +10,7 @@ from obsidian_ars_magica.bestiary import export_bestiary
 from obsidian_ars_magica.bulk import export_all
 from obsidian_ars_magica.equipment import export_equipment
 from obsidian_ars_magica.guidelines import export_guidelines
+from obsidian_ars_magica.non_combat_gear import export_non_combat_gear
 from obsidian_ars_magica.spells import export_spells
 from obsidian_ars_magica.virtues_flaws import export_virtues_and_flaws
 
@@ -85,6 +86,15 @@ def _build_parser() -> argparse.ArgumentParser:
         help=(
             "Extract Armor, Melee Weapons, and Missile Weapons into separate notes "
             "and generate armor.base, melee-weapons.base, and missile-weapons.base."
+        ),
+    )
+
+    subparsers.add_parser(
+        "extract-non-combat-gear",
+        parents=[common_parser, supplements_parser],
+        help=(
+            "Extract non-combat gear, ships/vehicles, alchemy/medicine, Things of Virtue, "
+            "and equipment reference notes from 5e supplements."
         ),
     )
 
@@ -183,6 +193,37 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
+    if args.command == "extract-non-combat-gear":
+        supp_dir = args.supplements_dir if args.supplements_dir is not None else source_path.parent
+        counts = export_non_combat_gear(supp_dir, output_dir)
+        print(
+            f"Successfully extracted {counts['tools_and_gear']} Tools & Gear "
+            f"to {output_dir / 'equipment' / 'tools-and-gear'}"
+        )
+        print(
+            f"Successfully extracted {counts['ships_and_vehicles']} Ships & Vehicles "
+            f"to {output_dir / 'equipment' / 'ships-and-vehicles'}"
+        )
+        print(
+            f"Successfully extracted {counts['alchemy_and_medicine']} Alchemy & Medicine items "
+            f"to {output_dir / 'equipment' / 'alchemy-and-medicine'}"
+        )
+        print(
+            f"Successfully extracted {counts['things_of_virtue']} Things of Virtue "
+            f"to {output_dir / 'equipment' / 'things-of-virtue'}"
+        )
+        print(
+            f"Successfully extracted {counts['references']} Equipment References "
+            f"to {output_dir / 'equipment' / 'references'}"
+        )
+        print(
+            f"Generated Base databases: {output_dir / 'tools-and-gear.base'}, "
+            f"{output_dir / 'ships-and-vehicles.base'}, "
+            f"{output_dir / 'alchemy-and-medicine.base'}, "
+            f"{output_dir / 'things-of-virtue.base'}"
+        )
+        return 0
+
     if args.command == "extract-bestiary":
         counts = export_bestiary(source_path, output_dir)
         print(f"Successfully extracted {counts['creatures']} Creatures to {output_dir / 'bestiary'}")
@@ -271,6 +312,33 @@ def main(argv: list[str] | None = None) -> int:
                 print(
                     f"Generated Base databases: {output_dir / 'bestiary.base'}, "
                     f"{output_dir / 'natural-weapons.base'}"
+                )
+            elif stage == "non_combat_gear":
+                print(
+                    f"Successfully extracted {counts['tools_and_gear']} Tools & Gear "
+                    f"to {output_dir / 'equipment' / 'tools-and-gear'}"
+                )
+                print(
+                    f"Successfully extracted {counts['ships_and_vehicles']} Ships & Vehicles "
+                    f"to {output_dir / 'equipment' / 'ships-and-vehicles'}"
+                )
+                print(
+                    f"Successfully extracted {counts['alchemy_and_medicine']} Alchemy & Medicine items "
+                    f"to {output_dir / 'equipment' / 'alchemy-and-medicine'}"
+                )
+                print(
+                    f"Successfully extracted {counts['things_of_virtue']} Things of Virtue "
+                    f"to {output_dir / 'equipment' / 'things-of-virtue'}"
+                )
+                print(
+                    f"Successfully extracted {counts['references']} Equipment References "
+                    f"to {output_dir / 'equipment' / 'references'}"
+                )
+                print(
+                    f"Generated Base databases: {output_dir / 'tools-and-gear.base'}, "
+                    f"{output_dir / 'ships-and-vehicles.base'}, "
+                    f"{output_dir / 'alchemy-and-medicine.base'}, "
+                    f"{output_dir / 'things-of-virtue.base'}"
                 )
 
         counts = export_all(source_path, output_dir, progress_callback=progress, **supp_kwargs)

@@ -4,6 +4,7 @@
 from obsidian_ars_magica.bases import (
     format_guideline_bases_block,
     generate_abilities_base,
+    generate_alchemy_medicine_base,
     generate_armor_base,
     generate_bestiary_base,
     generate_flaws_base,
@@ -11,6 +12,9 @@ from obsidian_ars_magica.bases import (
     generate_missile_weapons_base,
     generate_natural_weapons_base,
     generate_spells_base,
+    generate_things_of_virtue_base,
+    generate_tools_gear_base,
+    generate_vehicles_base,
     generate_virtues_base,
 )
 
@@ -276,5 +280,45 @@ def test_generate_bestiary_base():
     assert "'might != null'" in content
     assert "property: formula.name" in content
     assert "property: might" in content
+    assert "column:" not in content
+
+
+def test_generate_tools_gear_base():
+    content = generate_tools_gear_base()
+    assert 'file.inFolder("equipment/tools-and-gear")' in content
+    assert 'name: "All Tools & Gear"' in content
+    assert 'name: "By Ability Bonus"' in content
+    assert 'name: "By Type"' in content
+    assert 'name: "By Source"' in content
+    assert "column:" not in content
+
+
+def test_generate_vehicles_base():
+    content = generate_vehicles_base()
+    assert 'file.inFolder("equipment/ships-and-vehicles")' in content
+    assert 'name: "All Ships & Vehicles"' in content
+    assert 'name: "Ships by Size"' in content
+    assert "'vehicle_type == \"Ship\"'" in content
+    assert "column:" not in content
+
+
+def test_generate_alchemy_medicine_base():
+    content = generate_alchemy_medicine_base()
+    assert 'file.inFolder("equipment/alchemy-and-medicine")' in content
+    assert 'name: "All Formulae"' in content
+    assert 'name: "Alchemical Reagents"' in content
+    assert 'name: "Pharmaceutical Theriacs"' in content
+    assert 'name: "Poisons"' in content
+    assert 'name: "By Level"' in content
+    assert "column:" not in content
+
+
+def test_generate_things_of_virtue_base():
+    content = generate_things_of_virtue_base()
+    assert 'file.inFolder("equipment/things-of-virtue")' in content
+    assert 'name: "All Things of Virtue"' in content
+    assert 'name: "By Type"' in content
+    assert 'name: "By Vis Art"' in content
+    assert 'name: "By Source"' in content
     assert "column:" not in content
 

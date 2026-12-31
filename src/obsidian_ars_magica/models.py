@@ -607,3 +607,206 @@ class CreatureEntry(BaseNoteEntry):
             if norm_group:
                 raw_tags.append(norm_group)
         return list(dict.fromkeys(raw_tags))
+
+
+GEAR_ABILITY_CANONICAL_LINKS: dict[str, str] = {
+    "animal handling": "Animal Handling",
+    "area lore": "(Area) Lore",
+    "(area) lore": "(Area) Lore",
+    "artes liberales": "Artes Liberales",
+    "athletics": "Athletics",
+    "charm": "Charm",
+    "concentration": "Concentration",
+    "folk ken": "Folk Ken",
+    "guile": "Guile",
+    "hunt": "Hunt",
+    "legerdemain": "Legerdemain",
+    "medicine": "Medicine",
+    "ride": "Ride",
+    "second sight": "Second Sight",
+    "stealth": "Stealth",
+}
+
+
+def _slug_tag(value: str) -> str:
+    """Normalize arbitrary text into a kebab-case Obsidian tag segment."""
+    return re.sub(r"[^\w]+", "-", value.lower(), flags=re.UNICODE).strip("-")
+
+
+@dataclass
+class GearEntry(BaseNoteEntry):
+    """Represents a non-combat tool, bonus item, or alchemical apparatus."""
+
+    gear_type: str = "Tool"  # "Tool", "Adventuring Gear", "Alchemical Apparatus"
+    ability: str | None = None
+    specialty: str | None = None
+    assistance: str | None = None  # "Major", "Minor", or None
+    bonus_note: str | None = None
+    source: str = "Social - Grogs"
+    raw_name: str = ""
+    extra_aliases: list[str] = field(default_factory=list)
+    category: str = "Gear"
+
+    @property
+    def ability_link(self) -> str:
+        """Return a wikilink for DE Chapter 5 Abilities, or plain text otherwise."""
+        if not self.ability:
+            return ""
+        canonical = GEAR_ABILITY_CANONICAL_LINKS.get(self.ability.lower())
+        if canonical:
+            return _format_note_link(canonical)
+        return self.ability
+
+    @property
+    def aliases(self) -> list[str]:
+        aliases_list = [self.name]
+        _append_unique_alias(aliases_list, self.raw_name)
+        for alias in self.extra_aliases:
+            _append_unique_alias(aliases_list, alias)
+        return aliases_list
+
+    @property
+    def tags(self) -> list[str]:
+        raw_tags = ["equipment", "gear"]
+        if self.gear_type:
+            t = _slug_tag(self.gear_type)
+            if t:
+                raw_tags.append(t)
+        if self.assistance:
+            a = _slug_tag(self.assistance)
+            if a:
+                raw_tags.append(a)
+        return list(dict.fromkeys(raw_tags))
+
+
+@dataclass
+class VehicleEntry(BaseNoteEntry):
+    """Represents a ship class or priced land vehicle."""
+
+    vehicle_type: str = "Ship"  # "Ship", "Land Vehicle"
+    size: int | None = None
+    capacity: str | None = None
+    crew: int | None = None
+    cost: str | None = None
+    damage_modifier: int | None = None
+    source: str = "Magic - Hermetic Projects"
+    raw_name: str = ""
+    extra_aliases: list[str] = field(default_factory=list)
+    category: str = "Vehicle"
+
+    @property
+    def aliases(self) -> list[str]:
+        aliases_list = [self.name]
+        _append_unique_alias(aliases_list, self.raw_name)
+        for alias in self.extra_aliases:
+            _append_unique_alias(aliases_list, alias)
+        return aliases_list
+
+    @property
+    def tags(self) -> list[str]:
+        raw_tags = ["equipment", "vehicle"]
+        if self.vehicle_type:
+            t = _slug_tag(self.vehicle_type)
+            if t:
+                raw_tags.append(t)
+        return list(dict.fromkeys(raw_tags))
+
+
+@dataclass
+class FormulaItemEntry(BaseNoteEntry):
+    """Represents an Alchemical Reagent or Pharmaceutical Theriac."""
+
+    formula_type: str = "Alchemical Reagent"  # or "Pharmaceutical Theriac"
+    level: int = 0
+    parameter: str = ""  # Alteration (Reagents) or Potency (Theriacs)
+    ability: str = "Philosophiae"  # "Philosophiae" or "Medicine"
+    vis_cost: str | None = None
+    is_poison: bool = False
+    source: str = "Art & Academe"
+    raw_name: str = ""
+    category: str = "Alchemical Reagent"
+
+    @property
+    def ability_link(self) -> str:
+        """Wikilink to the Ability governing this formula."""
+        return _format_note_link(self.ability)
+
+    @property
+    def aliases(self) -> list[str]:
+        aliases_list = [self.name]
+        _append_unique_alias(aliases_list, self.raw_name)
+        return aliases_list
+
+    @property
+    def tags(self) -> list[str]:
+        domain = "alchemy" if "reagent" in self.formula_type.lower() else "medicine"
+        raw_tags = ["equipment", domain]
+        if self.formula_type:
+            ft = _slug_tag(self.formula_type)
+            if ft:
+                raw_tags.append(ft)
+        if self.parameter:
+            p = _slug_tag(self.parameter)
+            if p:
+                raw_tags.append(p)
+        if self.is_poison:
+            raw_tags.append("poison")
+        return list(dict.fromkeys(raw_tags))
+
+
+@dataclass
+class ThingOfVirtueEntry(BaseNoteEntry):
+    """Represents an Herb, Object, Formed Stone, or Tree of Virtue."""
+
+    virtue_item_type: str = "Herb of Virtue"
+    vis_pawns: int | None = None
+    vis_art: str | None = None
+    shape_material_bonuses: list[str] = field(default_factory=list)
+    source: str = "Realms of Power - Magic"
+    raw_name: str = ""
+    extra_aliases: list[str] = field(default_factory=list)
+    category: str = "Thing of Virtue"
+
+    @property
+    def aliases(self) -> list[str]:
+        aliases_list = [self.name]
+        _append_unique_alias(aliases_list, self.raw_name)
+        for alias in self.extra_aliases:
+            _append_unique_alias(aliases_list, alias)
+        return aliases_list
+
+    @property
+    def tags(self) -> list[str]:
+        raw_tags = ["equipment", "thing-of-virtue"]
+        if self.virtue_item_type:
+            vt = _slug_tag(self.virtue_item_type)
+            if vt:
+                raw_tags.append(vt)
+        if self.vis_art:
+            for part in self.vis_art.split():
+                vp = _slug_tag(part)
+                if vp:
+                    raw_tags.append(vp)
+        return list(dict.fromkeys(raw_tags))
+
+
+@dataclass
+class EquipmentReferenceEntry(BaseNoteEntry):
+    """Represents a consolidated reference note (price lists, kits, prose tables)."""
+
+    reference_type: str = "Price List"
+    source: str = ""
+    category: str = "Equipment Reference"
+
+    @property
+    def aliases(self) -> list[str]:
+        return [self.name]
+
+    @property
+    def tags(self) -> list[str]:
+        raw_tags = ["equipment", "reference"]
+        if self.reference_type:
+            rt = _slug_tag(self.reference_type)
+            if rt:
+                raw_tags.append(rt)
+        return list(dict.fromkeys(raw_tags))

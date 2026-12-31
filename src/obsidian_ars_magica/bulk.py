@@ -8,6 +8,7 @@ from obsidian_ars_magica.abilities import export_abilities
 from obsidian_ars_magica.bestiary import export_bestiary
 from obsidian_ars_magica.equipment import export_equipment
 from obsidian_ars_magica.guidelines import export_guidelines
+from obsidian_ars_magica.non_combat_gear import export_non_combat_gear
 from obsidian_ars_magica.spells import export_spells
 from obsidian_ars_magica.virtues_flaws import export_virtues_and_flaws
 
@@ -78,6 +79,16 @@ def export_all(
     if progress_callback:
         progress_callback("bestiary", be_counts)
 
+    # 7. Non-Combat Gear, Things of Virtue, and Equipment References (5e supplements)
+    ncg_counts: dict[str, int] = {}
+    if include_supplements:
+        supp_dir = Path(supplements_dir) if supplements_dir is not None else source.parent
+        raw_ncg = export_non_combat_gear(supp_dir, target_root)
+        if sum(raw_ncg.values()) > 0:
+            ncg_counts = raw_ncg
+            if progress_callback:
+                progress_callback("non_combat_gear", ncg_counts)
+
     sidebars = vf_counts.get("sidebars", 0) + ab_counts.get("sidebars", 0)
     natural_weapons = be_counts["natural_weapons"] + eq_counts.get("natural_weapons", 0)
 
@@ -95,9 +106,10 @@ def export_all(
         + natural_weapons
         + be_counts["extra_armor"]
         + be_counts["extra_melee_weapons"]
+        + sum(ncg_counts.values())
     )
 
-    return {
+    result: dict[str, int] = {
         "virtues": vf_counts["virtues"],
         "flaws": vf_counts["flaws"],
         "sidebars": sidebars,
@@ -113,6 +125,13 @@ def export_all(
         "extra_melee_weapons": be_counts["extra_melee_weapons"],
         "total": total,
     }
+    if ncg_counts:
+        result["tools_and_gear"] = ncg_counts["tools_and_gear"]
+        result["ships_and_vehicles"] = ncg_counts["ships_and_vehicles"]
+        result["alchemy_and_medicine"] = ncg_counts["alchemy_and_medicine"]
+        result["things_of_virtue"] = ncg_counts["things_of_virtue"]
+        result["equipment_references"] = ncg_counts["references"]
+    return result
 
 
 __all__ = ["export_all"]

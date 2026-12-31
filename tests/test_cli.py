@@ -16,6 +16,7 @@ SUBCOMMANDS = [
     "extract-spells",
     "extract-guidelines",
     "extract-equipment",
+    "extract-non-combat-gear",
     "extract-bestiary",
     "extract-all",
     "all",
@@ -601,6 +602,43 @@ def test_cli_extract_bestiary_end_to_end(tmp_path: Path, capsys: pytest.CaptureF
     assert (output_dir / "equipment" / "natural-weapons" / "Teeth.md").exists()
     assert (output_dir / "bestiary.base").exists()
     assert (output_dir / "natural-weapons.base").exists()
+
+
+def test_cli_extract_non_combat_gear_success(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+):
+    source_file = tmp_path / "rules.md"
+    source_file.write_text("# Rules", encoding="utf-8")
+    output_dir = tmp_path / "out"
+
+    monkeypatch.setattr(
+        "obsidian_ars_magica.cli.export_non_combat_gear",
+        lambda supp_dir, out_dir: {
+            "tools_and_gear": 28,
+            "ships_and_vehicles": 11,
+            "alchemy_and_medicine": 24,
+            "things_of_virtue": 31,
+            "references": 10,
+        },
+    )
+
+    exit_code = main([
+        "extract-non-combat-gear",
+        "--source",
+        str(source_file),
+        "--supplements-dir",
+        str(tmp_path),
+        "--output",
+        str(output_dir),
+    ])
+    assert exit_code == 0
+    captured = capsys.readouterr()
+    assert "28 Tools & Gear" in captured.out
+    assert "11 Ships & Vehicles" in captured.out
+    assert "24 Alchemy & Medicine items" in captured.out
+    assert "31 Things of Virtue" in captured.out
+    assert "10 Equipment References" in captured.out
+    assert "tools-and-gear.base" in captured.out
 
 
 def test_cli_extract_all_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
