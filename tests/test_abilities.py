@@ -88,6 +88,7 @@ def test_format_ability_frontmatter():
     assert 'type: "General"' in fm
     assert "specialties:\n  - \"falconry\"\n  - \"specific animals\"" in fm
     assert "untrained: true" in fm
+    assert 'source: "Definitive Edition"' in fm
     assert fm.endswith("---")
 
 
@@ -283,14 +284,16 @@ def test_extract_abilities_core_rules():
 def test_export_abilities(tmp_path: Path):
     counts = export_abilities(CORE_RULES_PATH, tmp_path)
 
-    assert counts["abilities"] == 78
+    assert counts["abilities"] == 80  # 78 DE + 2 supplement weapon abilities
     assert counts["sidebars"] == 6
 
     abilities_dir = tmp_path / "abilities"
     sidebars_dir = tmp_path / "sidebars"
     files = list(abilities_dir.glob("*.md"))
-    assert len(files) == 78
+    assert len(files) == 80
     assert len(list(sidebars_dir.glob("*.md"))) == 6
+    assert (abilities_dir / "Crossbow.md").exists()
+    assert (abilities_dir / "Profession-Naffatun.md").exists()
 
     # Check sample file
     sample = abilities_dir / "Animal-Handling.md"

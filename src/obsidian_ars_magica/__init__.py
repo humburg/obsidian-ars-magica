@@ -48,6 +48,7 @@ from obsidian_ars_magica.equipment import (
     normalize_weapon_ability,
     parse_equipment,
     parse_stat_int,
+    parse_stat_num,
 )
 from obsidian_ars_magica.formatters import (
     SOURCES_FOLDER,
@@ -90,6 +91,10 @@ from obsidian_ars_magica.spells import (
     parse_requisites_line,
     parse_spells,
     spell_level_to_magnitude,
+)
+from obsidian_ars_magica.supplement_equipment import (
+    extract_supplement_equipment,
+    extract_supplement_weapon_abilities,
 )
 from obsidian_ars_magica.virtues_flaws import (
     KNOWN_ABILITY_TYPES,
@@ -142,6 +147,8 @@ __all__ = [
     "extract_equipment",
     "extract_guidelines",
     "extract_spells",
+    "extract_supplement_equipment",
+    "extract_supplement_weapon_abilities",
     "extract_virtues_and_flaws",
     "extract_virtues_flaws_and_sidebars",
     "format_ability_frontmatter",
@@ -190,6 +197,7 @@ __all__ = [
     "parse_selection_rules",
     "parse_spells",
     "parse_stat_int",
+    "parse_stat_num",
     "parse_virtues_and_flaws",
     "parse_virtues_flaws_and_sidebars",
     "rewrite_local_links",

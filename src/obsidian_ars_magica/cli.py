@@ -40,6 +40,19 @@ def _build_parser() -> argparse.ArgumentParser:
         help=f"Target output directory (default: {DEFAULT_OUTPUT})",
     )
 
+    supplements_parser = argparse.ArgumentParser(add_help=False)
+    supplements_parser.add_argument(
+        "--supplements-dir",
+        type=Path,
+        default=None,
+        help="Directory containing 5e supplement markdown files (defaults to source file's folder).",
+    )
+    supplements_parser.add_argument(
+        "--no-supplements",
+        action="store_true",
+        help="Skip extraction of supplement weapons, armor, natural weapons, and weapon abilities.",
+    )
+
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     subparsers.add_parser(
@@ -50,7 +63,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser(
         "extract-abilities",
-        parents=[common_parser],
+        parents=[common_parser, supplements_parser],
         help="Extract Abilities into separate notes and generate abilities.base.",
     )
 
@@ -68,7 +81,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser(
         "extract-equipment",
-        parents=[common_parser],
+        parents=[common_parser, supplements_parser],
         help=(
             "Extract Armor, Melee Weapons, and Missile Weapons into separate notes "
             "and generate armor.base, melee-weapons.base, and missile-weapons.base."
@@ -87,7 +100,7 @@ def _build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser(
         "extract-all",
         aliases=["all"],
-        parents=[common_parser],
+        parents=[common_parser, supplements_parser],
         help="Run all extraction tools in one go to generate a complete Obsidian vault.",
     )
 
@@ -120,8 +133,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Generated Base databases: {output_dir / 'virtues.base'}, {output_dir / 'flaws.base'}")
         return 0
 
+    supp_kwargs: dict = {}
+    if getattr(args, "supplements_dir", None) is not None or getattr(args, "no_supplements", False):
+        supp_kwargs = {
+            "supplements_dir": args.supplements_dir,
+            "include_supplements": not args.no_supplements,
+        }
+
     if args.command == "extract-abilities":
-        counts = export_abilities(source_path, output_dir)
+        counts = export_abilities(source_path, output_dir, **supp_kwargs)
         print(f"Successfully extracted {counts['abilities']} Abilities to {output_dir / 'abilities'}")
         if counts.get("sidebars"):
             print(
@@ -142,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "extract-equipment":
-        counts = export_equipment(source_path, output_dir)
+        counts = export_equipment(source_path, output_dir, **supp_kwargs)
         print(f"Successfully extracted {counts['armor']} Armor entries to {output_dir / 'equipment' / 'armor'}")
         print(
             f"Successfully extracted {counts['melee_weapons']} Melee Weapons "
@@ -152,6 +172,11 @@ def main(argv: list[str] | None = None) -> int:
             f"Successfully extracted {counts['missile_weapons']} Missile Weapons "
             f"to {output_dir / 'equipment' / 'missile-weapons'}"
         )
+        if counts.get("natural_weapons"):
+            print(
+                f"Successfully extracted {counts['natural_weapons']} Supplement Natural Weapons "
+                f"to {output_dir / 'equipment' / 'natural-weapons'}"
+            )
         print(
             f"Generated Base databases: {output_dir / 'armor.base'}, "
             f"{output_dir / 'melee-weapons.base'}, {output_dir / 'missile-weapons.base'}"
@@ -215,6 +240,11 @@ def main(argv: list[str] | None = None) -> int:
                     f"Successfully extracted {counts['missile_weapons']} Missile Weapons "
                     f"to {output_dir / 'equipment' / 'missile-weapons'}"
                 )
+                if counts.get("natural_weapons"):
+                    print(
+                        f"Successfully extracted {counts['natural_weapons']} Supplement Natural Weapons "
+                        f"to {output_dir / 'equipment' / 'natural-weapons'}"
+                    )
                 print(
                     f"Generated Base databases: {output_dir / 'armor.base'}, "
                     f"{output_dir / 'melee-weapons.base'}, {output_dir / 'missile-weapons.base'}"
@@ -243,7 +273,7 @@ def main(argv: list[str] | None = None) -> int:
                     f"{output_dir / 'natural-weapons.base'}"
                 )
 
-        counts = export_all(source_path, output_dir, progress_callback=progress)
+        counts = export_all(source_path, output_dir, progress_callback=progress, **supp_kwargs)
         print(f"Bulk extraction complete: {counts['total']} total notes generated.")
         return 0
 

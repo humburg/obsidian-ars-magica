@@ -30,9 +30,7 @@ def split_specialties(raw_specialties_text: str) -> list[str]:
     """
     clean = re.sub(r"<\s*br\s*/?\s*>", "", raw_specialties_text).strip()
     # Strip any leading Specialties / Specialities label if present
-    clean = re.sub(
-        r"^\*?Speciali?t(?:ies|y)\*?:?\*?\s*", "", clean, flags=re.IGNORECASE
-    ).strip()
+    clean = re.sub(r"^\*?Speciali?t(?:ies|y)\*?:?\*?\s*", "", clean, flags=re.IGNORECASE).strip()
     # Strip any trailing (Type) designation such as (General), (Academic), etc.
     clean = re.sub(
         r"\s*\((?:General|Academic|Arcane|Martial|Supernatural)\)\.?\s*$",
@@ -69,16 +67,19 @@ def split_specialties(raw_specialties_text: str) -> list[str]:
 
 def format_ability_frontmatter(entry: AbilityEntry) -> str:
     """Format YAML frontmatter for an Ability note."""
-    return dump_frontmatter({
-        "name": entry.name,
-        "category": entry.category,
-        "type": entry.ability_type,
-        "specialties": entry.specialties,
-        "untrained": entry.untrained,
-        "sidebars": entry.sidebar_links,
-        "aliases": entry.aliases,
-        "tags": entry.tags,
-    })
+    return dump_frontmatter(
+        {
+            "name": entry.name,
+            "category": entry.category,
+            "type": entry.ability_type,
+            "specialties": entry.specialties,
+            "untrained": entry.untrained,
+            "source": entry.source,
+            "sidebars": entry.sidebar_links,
+            "aliases": entry.aliases,
+            "tags": entry.tags,
+        }
+    )
 
 
 def format_ability_markdown(entry: AbilityEntry) -> str:
@@ -174,9 +175,7 @@ def parse_abilities_and_sidebars(
             end_idx = idx
 
     if al_idx is None:
-        raise ValueError(
-            f"Could not locate '## Ability List' section in {source_label}."
-        )
+        raise ValueError(f"Could not locate '## Ability List' section in {source_label}.")
 
     if end_idx is None:
         end_idx = len(lines)
@@ -245,9 +244,7 @@ def parse_abilities_and_sidebars(
         ability_headings
     ):
         end_line_i = (
-            ability_headings[h_idx + 1][0]
-            if h_idx + 1 < len(ability_headings)
-            else end_idx
+            ability_headings[h_idx + 1][0] if h_idx + 1 < len(ability_headings) else end_idx
         )
 
         # Trim trailing chapter-end horizontal rule / page markers
@@ -325,9 +322,7 @@ def extract_abilities_and_sidebars(
     """Extract all Abilities and their standalone Sidebars from the core rules markdown file."""
     path = Path(file_path)
     content = path.read_text(encoding="utf-8")
-    return parse_abilities_and_sidebars(
-        content, source_label=str(file_path), source_stem=path.stem
-    )
+    return parse_abilities_and_sidebars(content, source_label=str(file_path), source_stem=path.stem)
 
 
 def extract_abilities(
@@ -341,8 +336,11 @@ def extract_abilities(
 def export_abilities(
     source_path: Path | str,
     output_dir: Path | str,
+    *,
+    supplements_dir: Path | str | None = None,
+    include_supplements: bool = True,
 ) -> dict[str, int]:
-    """Parse core rules and export individual Ability and standalone Sidebar notes."""
+    """Parse core rules (and optional supplement weapon abilities) and export Ability notes."""
     source = Path(source_path)
     target_root = Path(output_dir)
 
@@ -350,6 +348,12 @@ def export_abilities(
     abilities_dir.mkdir(parents=True, exist_ok=True)
 
     abilities, sidebars = extract_abilities_and_sidebars(source)
+
+    if include_supplements:
+        from obsidian_ars_magica.supplement_equipment import extract_supplement_weapon_abilities
+
+        supp_dir = Path(supplements_dir) if supplements_dir is not None else source.parent
+        abilities.extend(extract_supplement_weapon_abilities(supp_dir, de_abilities=abilities))
 
     for a in abilities:
         file_path = abilities_dir / a.filename

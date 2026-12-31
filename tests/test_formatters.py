@@ -27,6 +27,9 @@ def test_dump_frontmatter_types():
     data = {
         "title": "Sample Note",
         "level": 25,
+        "partial_load": 1.5,
+        "whole_float": 2.0,
+        "weights": [0.5, 2.0, "heavy"],
         "ritual": True,
         "empty_list": [],
         "tags": ["spell", "creo", "ignem"],
@@ -37,6 +40,9 @@ def test_dump_frontmatter_types():
     assert fm.endswith("---")
     assert 'title: "Sample Note"' in fm
     assert "level: 25" in fm
+    assert "partial_load: 1.5" in fm
+    assert "whole_float: 2" in fm
+    assert "weights:\n  - 0.5\n  - 2\n  - \"heavy\"" in fm
     assert "ritual: true" in fm
     assert "empty_list: []" in fm
     assert "tags:\n  - \"spell\"\n  - \"creo\"\n  - \"ignem\"" in fm

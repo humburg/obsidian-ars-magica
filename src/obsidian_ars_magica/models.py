@@ -153,6 +153,7 @@ class AbilityEntry(BaseNoteEntry):
     specialties: list[str] = field(default_factory=list)
     untrained: bool = True
     related_sidebars: list[str] = field(default_factory=list)
+    source: str = "Definitive Edition"
     category: str = "Ability"
 
     @property
@@ -346,34 +347,59 @@ class GuidelineSection:
 
 
 def _format_ability_link(ability: str) -> str:
-    """Format an Obsidian wikilink pointing to a canonical Ability note."""
+    """Format an Obsidian wikilink pointing to a canonical Ability note.
+
+    Uses a folder-qualified link for Crossbow to prevent ambiguity with
+    equipment/missile-weapons/Crossbow.md.
+    """
+    if ability == "Crossbow":
+        return _format_note_link(ability, folder="abilities")
     return _format_note_link(ability)
+
+
+def _append_unique_alias(aliases_list: list[str], candidate: str) -> None:
+    """Append ``candidate`` to ``aliases_list`` unless an equal alias exists case-insensitively."""
+    if not candidate:
+        return
+    if candidate.lower() not in {existing.lower() for existing in aliases_list}:
+        aliases_list.append(candidate)
 
 
 @dataclass
 class ArmorEntry(BaseNoteEntry):
-    """Represents a single parsed armor material entry from the Armor Table."""
+    """Represents a single parsed armor or armor-component entry."""
 
-    partial_prot: int | None = None
-    partial_load: int | None = None
-    full_prot: int | None = None
-    full_load: int | None = None
+    partial_prot: int | float | None = None
+    partial_load: int | float | None = None
+    full_prot: int | float | None = None
+    full_load: int | float | None = None
     cost: str | None = None
     raw_name: str = ""
+    armor_type: str = "Body Armor"  # "Body Armor", "Surcoat/Greaves", "Helmet", "Barding"
+    perception_penalty: int | None = None
+    animal_only: bool = False
+    source: str = "Definitive Edition"
     category: str = "Armor"
 
     @property
     def aliases(self) -> list[str]:
         """List of aliases including original table name when normalized."""
         aliases_list = [self.name]
-        if self.raw_name and self.raw_name not in aliases_list:
-            aliases_list.append(self.raw_name)
+        _append_unique_alias(aliases_list, self.raw_name)
         return aliases_list
 
     @property
     def tags(self) -> list[str]:
         """Obsidian tags for armor filtering."""
         raw_tags = ["equipment", "armor"]
+        if self.armor_type and self.armor_type != "Body Armor":
+            norm_type = re.sub(
+                r"[^\w]+", "-", self.armor_type.lower(), flags=re.UNICODE
+            ).strip("-")
+            if norm_type:
+                raw_tags.append(norm_type)
+        if self.animal_only:
+            raw_tags.append("animal-only")
         if self.cost:
             norm_cost = re.sub(r"[^\w]+", "-", self.cost.lower(), flags=re.UNICODE).strip("-")
             if norm_cost:
@@ -395,6 +421,11 @@ class MeleeWeaponEntry(BaseNoteEntry):
     cost: str | None = None
     footnote: str = ""
     raw_name: str = ""
+    animal_only: bool = False
+    source: str = "Definitive Edition"
+    availability: str | None = None
+    damage_types: list[str] = field(default_factory=list)
+    damage_levels: int | None = None
     category: str = "Melee Weapon"
 
     @property
@@ -407,9 +438,8 @@ class MeleeWeaponEntry(BaseNoteEntry):
         """List of aliases including original table name when normalized."""
         aliases_list = [self.name]
         if self.name == "Buckler Shield":
-            aliases_list.append("Buckler")
-        if self.raw_name and self.raw_name not in aliases_list:
-            aliases_list.append(self.raw_name)
+            _append_unique_alias(aliases_list, "Buckler")
+        _append_unique_alias(aliases_list, self.raw_name)
         return aliases_list
 
     @property
@@ -420,6 +450,8 @@ class MeleeWeaponEntry(BaseNoteEntry):
             norm_ab = re.sub(r"[^\w]+", "-", self.ability.lower(), flags=re.UNICODE).strip("-")
             if norm_ab:
                 raw_tags.append(norm_ab)
+        if self.animal_only:
+            raw_tags.append("animal-only")
         if self.cost:
             norm_cost = re.sub(r"[^\w]+", "-", self.cost.lower(), flags=re.UNICODE).strip("-")
             if norm_cost:
@@ -429,7 +461,7 @@ class MeleeWeaponEntry(BaseNoteEntry):
 
 @dataclass
 class MissileWeaponEntry(BaseNoteEntry):
-    """Represents a single parsed missile weapon entry."""
+    """Represents a single parsed missile weapon or ammunition entry."""
 
     ability: str = ""
     init: int | None = None
@@ -443,19 +475,24 @@ class MissileWeaponEntry(BaseNoteEntry):
     two_handed: bool = False
     footnote: str = ""
     raw_name: str = ""
+    is_ammunition: bool = False
+    animal_only: bool = False
+    source: str = "Definitive Edition"
+    availability: str | None = None
+    damage_types: list[str] = field(default_factory=list)
+    damage_levels: int | None = None
     category: str = "Missile Weapon"
 
     @property
     def ability_link(self) -> str:
-        """Obsidian wikilink to the weapon's Martial Ability note."""
+        """Obsidian wikilink to the weapon's Martial or General Ability note."""
         return _format_ability_link(self.ability)
 
     @property
     def aliases(self) -> list[str]:
         """List of aliases including original table name when normalized."""
         aliases_list = [self.name]
-        if self.raw_name and self.raw_name not in aliases_list:
-            aliases_list.append(self.raw_name)
+        _append_unique_alias(aliases_list, self.raw_name)
         return aliases_list
 
     @property
@@ -466,6 +503,10 @@ class MissileWeaponEntry(BaseNoteEntry):
             norm_ab = re.sub(r"[^\w]+", "-", self.ability.lower(), flags=re.UNICODE).strip("-")
             if norm_ab:
                 raw_tags.append(norm_ab)
+        if self.is_ammunition:
+            raw_tags.append("ammunition")
+        if self.animal_only:
+            raw_tags.append("animal-only")
         if self.two_handed:
             raw_tags.append("two-handed")
         if self.cost:
@@ -477,7 +518,7 @@ class MissileWeaponEntry(BaseNoteEntry):
 
 @dataclass
 class NaturalWeaponEntry(BaseNoteEntry):
-    """Represents a single natural weapon entry from the Bestiary Natural Weapons Table."""
+    """Represents a single natural weapon entry from the Bestiary or supplements."""
 
     ability: str = "Brawl"
     init: int | None = None
@@ -486,6 +527,7 @@ class NaturalWeaponEntry(BaseNoteEntry):
     dam: int | None = None
     raw_name: str = ""
     extra_aliases: list[str] = field(default_factory=list)
+    source: str = "Definitive Edition"
     category: str = "Natural Weapon"
 
     @property
@@ -497,11 +539,9 @@ class NaturalWeaponEntry(BaseNoteEntry):
     def aliases(self) -> list[str]:
         """List of aliases including raw table name and anatomical synonyms."""
         aliases_list = [self.name]
-        if self.raw_name and self.raw_name not in aliases_list:
-            aliases_list.append(self.raw_name)
+        _append_unique_alias(aliases_list, self.raw_name)
         for alias in self.extra_aliases:
-            if alias and alias not in aliases_list:
-                aliases_list.append(alias)
+            _append_unique_alias(aliases_list, alias)
         return aliases_list
 
     @property

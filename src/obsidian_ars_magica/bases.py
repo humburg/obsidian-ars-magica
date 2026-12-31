@@ -241,6 +241,8 @@ properties:
     displayName: Untrained
   specialties:
     displayName: Specialties
+  source:
+    displayName: Source
 views:
   - type: table
     name: "All Abilities"
@@ -249,6 +251,7 @@ views:
       - type
       - untrained
       - specialties
+      - source
     sort:
       - property: formula.name
         direction: ASC
@@ -259,6 +262,20 @@ views:
       direction: ASC
     order:
       - formula.name
+      - untrained
+      - specialties
+      - source
+    sort:
+      - property: formula.name
+        direction: ASC
+  - type: table
+    name: "By Source"
+    groupBy:
+      property: source
+      direction: ASC
+    order:
+      - formula.name
+      - type
       - untrained
       - specialties
     sort:
@@ -277,6 +294,8 @@ formulas:
 properties:
   formula.name:
     displayName: Armor
+  armor_type:
+    displayName: Type
   partial_prot:
     displayName: Partial Prot
   partial_load:
@@ -285,18 +304,79 @@ properties:
     displayName: Full Prot
   full_load:
     displayName: Full Load
+  perception_penalty:
+    displayName: Per Penalty
   cost:
     displayName: Cost
+  animal_only:
+    displayName: Animal Only
+  source:
+    displayName: Source
 views:
   - type: table
     name: "All Armor"
+    order:
+      - formula.name
+      - armor_type
+      - partial_prot
+      - partial_load
+      - full_prot
+      - full_load
+      - perception_penalty
+      - cost
+      - animal_only
+      - source
+    sort:
+      - property: partial_prot
+        direction: ASC
+  - type: table
+    name: "Human Armor"
+    filters:
+      and:
+        - 'animal_only != true'
+    order:
+      - formula.name
+      - armor_type
+      - partial_prot
+      - partial_load
+      - full_prot
+      - full_load
+      - perception_penalty
+      - cost
+      - source
+    sort:
+      - property: partial_prot
+        direction: ASC
+  - type: table
+    name: "Animal Equipment"
+    filters:
+      and:
+        - 'animal_only == true'
+    order:
+      - formula.name
+      - armor_type
+      - partial_prot
+      - full_prot
+      - cost
+      - source
+    sort:
+      - property: formula.name
+        direction: ASC
+  - type: table
+    name: "By Type"
+    groupBy:
+      property: armor_type
+      direction: ASC
     order:
       - formula.name
       - partial_prot
       - partial_load
       - full_prot
       - full_load
+      - perception_penalty
       - cost
+      - animal_only
+      - source
     sort:
       - property: partial_prot
         direction: ASC
@@ -307,12 +387,30 @@ views:
       direction: ASC
     order:
       - formula.name
+      - armor_type
       - partial_prot
       - partial_load
       - full_prot
       - full_load
+      - animal_only
+      - source
     sort:
       - property: partial_prot
+        direction: ASC
+  - type: table
+    name: "By Source"
+    groupBy:
+      property: source
+      direction: ASC
+    order:
+      - formula.name
+      - armor_type
+      - partial_prot
+      - full_prot
+      - cost
+      - animal_only
+    sort:
+      - property: formula.name
         direction: ASC
 """
 
@@ -343,6 +441,10 @@ properties:
     displayName: Load
   cost:
     displayName: Cost
+  animal_only:
+    displayName: Animal Only
+  source:
+    displayName: Source
 views:
   - type: table
     name: "All Melee Weapons"
@@ -356,6 +458,7 @@ views:
       - strength
       - load
       - cost
+      - source
     sort:
       - property: formula.name
         direction: ASC
@@ -373,6 +476,7 @@ views:
       - strength
       - load
       - cost
+      - source
     sort:
       - property: formula.name
         direction: ASC
@@ -390,6 +494,25 @@ views:
       - dam
       - strength
       - load
+      - source
+    sort:
+      - property: formula.name
+        direction: ASC
+  - type: table
+    name: "By Source"
+    groupBy:
+      property: source
+      direction: ASC
+    order:
+      - formula.name
+      - ability
+      - init
+      - atk
+      - dfn
+      - dam
+      - strength
+      - load
+      - cost
     sort:
       - property: formula.name
         direction: ASC
@@ -426,6 +549,12 @@ properties:
     displayName: Cost
   two_handed:
     displayName: Two-Handed
+  is_ammunition:
+    displayName: Ammunition
+  animal_only:
+    displayName: Animal Only
+  source:
+    displayName: Source
 views:
   - type: table
     name: "All Missile Weapons"
@@ -441,6 +570,8 @@ views:
       - load
       - cost
       - two_handed
+      - is_ammunition
+      - source
     sort:
       - property: formula.name
         direction: ASC
@@ -460,6 +591,47 @@ views:
       - load
       - cost
       - two_handed
+      - is_ammunition
+      - source
+    sort:
+      - property: formula.name
+        direction: ASC
+  - type: table
+    name: "Ammunition"
+    filters:
+      and:
+        - 'is_ammunition == true'
+    order:
+      - formula.name
+      - init
+      - atk
+      - dfn
+      - dam
+      - range
+      - strength
+      - cost
+      - source
+    sort:
+      - property: formula.name
+        direction: ASC
+  - type: table
+    name: "By Source"
+    groupBy:
+      property: source
+      direction: ASC
+    order:
+      - formula.name
+      - ability
+      - init
+      - atk
+      - dfn
+      - dam
+      - range
+      - strength
+      - load
+      - cost
+      - two_handed
+      - is_ammunition
     sort:
       - property: formula.name
         direction: ASC
@@ -486,9 +658,27 @@ properties:
     displayName: Dfn
   dam:
     displayName: Dam
+  source:
+    displayName: Source
 views:
   - type: table
     name: "All Natural Weapons"
+    order:
+      - formula.name
+      - ability
+      - init
+      - atk
+      - dfn
+      - dam
+      - source
+    sort:
+      - property: formula.name
+        direction: ASC
+  - type: table
+    name: "By Source"
+    groupBy:
+      property: source
+      direction: ASC
     order:
       - formula.name
       - ability

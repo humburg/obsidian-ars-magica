@@ -151,9 +151,12 @@ def test_generate_abilities_base():
     assert "type:\n    displayName: Type" in content
     assert "untrained:\n    displayName: Untrained" in content
     assert "specialties:\n    displayName: Specialties" in content
+    assert "source:\n    displayName: Source" in content
     assert 'name: "All Abilities"' in content
     assert 'name: "By Type"' in content
+    assert 'name: "By Source"' in content
     assert "groupBy:\n      property: type" in content
+    assert "groupBy:\n      property: source" in content
     assert "- formula.name" in content
     assert "property: formula.name" in content
     assert "column:" not in content
@@ -170,8 +173,18 @@ def test_generate_armor_base():
     assert "full_prot:\n    displayName: Full Prot" in content
     assert "full_load:\n    displayName: Full Load" in content
     assert "cost:\n    displayName: Cost" in content
+    assert "armor_type:\n    displayName: Type" in content
+    assert "perception_penalty:\n    displayName: Per Penalty" in content
+    assert "animal_only:\n    displayName: Animal Only" in content
+    assert "source:\n    displayName: Source" in content
     assert 'name: "All Armor"' in content
+    assert 'name: "Human Armor"' in content
+    assert 'name: "Animal Equipment"' in content
+    assert 'name: "By Type"' in content
     assert 'name: "By Cost"' in content
+    assert 'name: "By Source"' in content
+    assert "'animal_only != true'" in content
+    assert "'animal_only == true'" in content
     assert "groupBy:\n      property: cost" in content
     assert "property: partial_prot" in content
     assert "column:" not in content
@@ -191,9 +204,11 @@ def test_generate_melee_weapons_base():
     assert "strength:\n    displayName: Str" in content
     assert "load:\n    displayName: Load" in content
     assert "cost:\n    displayName: Cost" in content
+    assert "source:\n    displayName: Source" in content
     assert 'name: "All Melee Weapons"' in content
     assert 'name: "By Ability"' in content
     assert 'name: "By Cost"' in content
+    assert 'name: "By Source"' in content
     assert "groupBy:\n      property: ability" in content
     assert "property: formula.name" in content
     assert "column:" not in content
@@ -209,8 +224,13 @@ def test_generate_missile_weapons_base():
     assert "range:\n    displayName: Range" in content
     assert "strength:\n    displayName: Str" in content
     assert "two_handed:\n    displayName: Two-Handed" in content
+    assert "is_ammunition:\n    displayName: Ammunition" in content
+    assert "source:\n    displayName: Source" in content
     assert 'name: "All Missile Weapons"' in content
     assert 'name: "By Ability"' in content
+    assert 'name: "Ammunition"' in content
+    assert 'name: "By Source"' in content
+    assert "'is_ammunition == true'" in content
     assert "groupBy:\n      property: ability" in content
     assert "property: formula.name" in content
     assert "column:" not in content
@@ -227,7 +247,9 @@ def test_generate_natural_weapons_base():
     assert "atk:\n    displayName: Atk" in content
     assert "dfn:\n    displayName: Dfn" in content
     assert "dam:\n    displayName: Dam" in content
+    assert "source:\n    displayName: Source" in content
     assert 'name: "All Natural Weapons"' in content
+    assert 'name: "By Source"' in content
     assert "property: formula.name" in content
     assert "column:" not in content
 
